@@ -4,3 +4,4 @@
 /frontend-admin/src/** text eol=lf
 /frontend-admin/src/api.generated.js text eol=lf
 /staff-client/src/api.generated.js text eol=lf
+*.apk filter=lfs diff=lfs merge=lfs -text
