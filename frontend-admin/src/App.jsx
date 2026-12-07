@@ -3,7 +3,6 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { clearCurrentUser, clearToken, getCurrentUser, getMe, getToken, logout as apiLogout, setCurrentUser } from './api';
 import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider } from '@mui/material/styles';
-import { MotionConfig } from 'framer-motion';
 // Pages are grouped into the same sections the sidebar uses (see
 // pages/layout/AdminLayout.jsx NAV_SECTIONS): overview · inventory ·
 // stock-control · catalog-orders · insights · governance · account, plus
@@ -31,6 +30,7 @@ import AuditTrailPage from './pages/governance/AuditTrailPage';
 import BackupPage from './pages/governance/BackupPage';
 import SettingsPage from './pages/governance/SettingsPage';
 import SecurityPage from './pages/account/SecurityPage';
+import AccountsPage from './pages/account/AccountsPage';
 import LoginPage from './pages/auth/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
 import { createAppTheme } from './theme';
@@ -134,6 +134,10 @@ function AppRoutes() {
         <Route path="/optimization" element={<RequireRole roles={MANAGEMENT_TIER}><OptimizationPage onLogout={handleLogout} /></RequireRole>} />
         <Route path="/reports" element={<RequireRole roles={MANAGEMENT_TIER}><ReportsPage onLogout={handleLogout} /></RequireRole>} />
         <Route path="/security" element={<RequireRole roles={ADMIN_TIER}><SecurityPage onLogout={handleLogout} /></RequireRole>} />
+        {/* Account & Permission Management. The page itself is admin-tier so an
+            Admin can list accounts, but the backend only lets management grant
+            privileged roles — the page disables what it cannot assign. */}
+        <Route path="/accounts" element={<RequireRole roles={ADMIN_TIER}><AccountsPage onLogout={handleLogout} /></RequireRole>} />
         <Route path="/audit-trail" element={<RequireRole roles={MANAGEMENT_TIER}><AuditTrailPage onLogout={handleLogout} /></RequireRole>} />
         <Route path="/notifications" element={<RequireRole roles={ADMIN_TIER}><NotificationsPage onLogout={handleLogout} /></RequireRole>} />
         {/* Backups contain full database copies and restore overwrites data. */}
@@ -152,16 +156,7 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      {/* reducedMotion="user" makes every framer-motion animation in the app
-          respect prefers-reduced-motion: transform/opacity entrance effects
-          (StatCard, PageTransition, the card wrappers) jump straight to their
-          final state instead of animating. That is the accessible behaviour for
-          a user who asked for it, and it removes the last source of a
-          half-animation frame — a screenshot taken mid-fade is not a stable
-          baseline. One setting at the root beats a guard in each component. */}
-      <MotionConfig reducedMotion="user">
-        <AppRoutes />
-      </MotionConfig>
+      <AppRoutes />
     </ThemeProvider>
   );
 }

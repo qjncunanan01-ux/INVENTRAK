@@ -214,7 +214,6 @@ export default function CartScreen({ navigation }) {
           ask first (cross-platform Dialog — Alert.alert is a no-op on web). */}
       <Dialog
         visible={confirmClear}
-        glyph="🗑️"
         title="Clear your cart?"
         body={`This removes all ${count} item${count === 1 ? '' : 's'} from your basket. You can add them again anytime.`}
         confirmLabel="Yes, clear cart"
@@ -256,14 +255,10 @@ const createStyles = (colors) => StyleSheet.create({
   row: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    elevation: 1,
     flexDirection: 'row',
     marginBottom: 10,
     padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
+    boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.04)',
   },
   thumb: { backgroundColor: colors.background, borderRadius: 8, height: 64, width: 64 },
   thumbPlaceholder: { backgroundColor: '#e3eeda' },

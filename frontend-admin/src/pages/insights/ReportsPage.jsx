@@ -66,7 +66,7 @@ export default function ReportsPage({ onLogout }) {
             onClick={handlePrint}
             disabled={loading || !report}
           >
-            🖨 Print / Save PDF
+            Print / Save PDF
           </Button>
         </Box>
       </Paper>

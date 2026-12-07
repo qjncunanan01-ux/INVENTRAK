@@ -5,12 +5,11 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useThemeColors } from './theme-context';
 
-export default function EmptyState({ glyph, title, sub, actionLabel, onAction, style }) {
+export default function EmptyState({ title, sub, actionLabel, onAction, style }) {
   const { colors } = useThemeColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={[styles.wrap, style]}>
-      <Text style={styles.glyph}>{glyph || '📭'}</Text>
       <Text style={styles.title}>{title}</Text>
       {sub ? <Text style={styles.sub}>{sub}</Text> : null}
       {actionLabel && onAction ? (
@@ -31,7 +30,6 @@ const createStyles = (colors) => StyleSheet.create({
     paddingVertical: 13,
   },
   btnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  glyph: { fontSize: 44, marginBottom: 12 },
   sub: {
     color: colors.textSecondary,
     fontSize: 13,

@@ -141,10 +141,10 @@ if (process.argv.includes('--check')) {
   for (const file of OUTPUTS) {
     const onDisk = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     if (onDisk !== content) {
-      console.error(`✗ STALE: ${path.relative(backendDir, file)} is out of date. Run npm run client:generate.`);
+ console.error(` STALE: ${path.relative(backendDir, file)} is out of date. Run npm run client:generate.`);
       stale = true;
     } else {
-      console.log(`✓ fresh: ${path.relative(backendDir, file)}`);
+ console.log(` fresh: ${path.relative(backendDir, file)}`);
     }
   }
   process.exit(stale ? 1 : 0);
@@ -153,5 +153,5 @@ if (process.argv.includes('--check')) {
 for (const file of OUTPUTS) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
-  console.log(`✓ wrote ${path.relative(backendDir, file)}`);
+ console.log(` wrote ${path.relative(backendDir, file)}`);
 }

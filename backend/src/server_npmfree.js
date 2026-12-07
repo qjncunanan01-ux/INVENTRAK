@@ -3099,6 +3099,21 @@ const server = http.createServer((req, res) => {
     return requireAuth(req, res, true, (req, res) => {
       return parseBody(req, (err, obj) => {
         if (err) return bodyError(res, err);
+        // Same ProductInput rules as the SQLite route's validate(): this PUT is
+        // a full replace, so a body missing name/category/price nulled every
+        // column and still answered 200 — the product vanished.
+        const missingRequired = ['name', 'category', 'price'].filter(
+          field => obj[field] === undefined || obj[field] === null || obj[field] === '',
+        );
+        if (missingRequired.length) {
+          return sendJson(res, 400, {
+            error: 'Validation failed',
+            details: missingRequired.map(field => `${field} is required`),
+          });
+        }
+        if (!Number.isFinite(Number(obj.price)) || Number(obj.price) < 0) {
+          return sendJson(res, 400, { error: 'Validation failed', details: ['price must be a non-negative number'] });
+        }
         const products = readJSON(productsFile) || [];
         if (!products[id - 1]) return sendJson(res, 404, { error: 'Product not found' });
         const p = products[id - 1];
@@ -5287,7 +5302,15 @@ const server = http.createServer((req, res) => {
           if (lineName != null && (typeof lineName !== 'string' || !lineName.trim() || lineName.trim().length > 200)) {
             return sendJson(res, 400, { error: 'Validation failed', details: ['product names must be 1–200 characters'] });
           }
-          if (item.id != null && (!Number.isInteger(Number(item.id)) || Number(item.id) < 1)) {
+          // Same line-id rule as the SQLite backend: `product_id` is accepted
+          // as the alias older checkout clients send, and a line with no id
+          // and no name can never match the catalog, so it is refused here
+          // rather than stored as an order that cannot be fulfilled.
+          const lineId = item.id ?? item.product_id;
+          if (lineId == null && (lineName == null || !String(lineName).trim())) {
+            return sendJson(res, 400, { error: 'Validation failed', details: ['each product line needs a product id or name'] });
+          }
+          if (lineId != null && (!Number.isInteger(Number(lineId)) || Number(lineId) < 1)) {
             return sendJson(res, 400, { error: 'Validation failed', details: ['product id must be a positive integer'] });
           }
           for (const field of ['price', 'original_price']) {

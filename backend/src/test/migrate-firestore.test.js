@@ -14,6 +14,7 @@ process.env.INVENTRAK_DB_PATH = path.join(tmpDir, 'source.db');
 const { db } = require('../db');
 const { dumpSnapshot, transformSnapshot } = require('../migrate-firestore');
 const { makeFakeDb } = require('./fake-firestore');
+const { listenOn } = require('./listen');
 const fsStore = require('../store-firestore');
 
 // Seed a small but representative database: active + inactive products, two
@@ -176,7 +177,7 @@ test('npm-free server serves migrated Firestore data end-to-end', async() => {
   // Boot the real server in Firestore mode against that fake cloud.
   process.env.DB_DRIVER = 'firestore';
   const { start } = require('../server_npmfree');
-  const srv = await start(0);
+  const srv = await listenOn(await start(0));
   const base = `http://127.0.0.1:${srv.address().port}`;
   try {
     const prods = await (await fetch(`${base}/api/products`)).json();

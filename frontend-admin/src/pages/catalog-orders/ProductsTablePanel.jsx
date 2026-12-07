@@ -268,7 +268,7 @@ export default function ProductsTablePanel({
         <DialogActions>
           <Button onClick={() => onActiveTag(null)}>Close</Button>
           <Button variant="contained" color="secondary" onClick={() => printElement(singleTagRef.current)} disabled={!activeTag}>
-            🖨 Print tag
+            Print tag
           </Button>
         </DialogActions>
       </Dialog>

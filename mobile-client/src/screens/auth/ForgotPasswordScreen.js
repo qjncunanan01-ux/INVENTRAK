@@ -127,7 +127,7 @@ export default function ForgotPasswordScreen({ navigation }) {
           <>
             <View style={styles.infoBox}>
               <Text style={styles.infoText}>
-                ✓ If an account exists for {email.trim()}, a 6-digit code was sent to it.
+                If an account exists for {email.trim()}, a 6-digit code was sent to it.
                 Check your inbox (and spam).
               </Text>
             </View>
@@ -156,7 +156,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               <View style={styles.checklist}>
                 {checks.map(([label, ok]) => (
                   <Text key={label} style={[styles.checkItem, ok ? styles.checkOk : styles.checkBad]}>
-                    {ok ? '✓' : '○'} {label}
+                    {ok ? 'Done' : 'To do'} · {label}
                   </Text>
                 ))}
               </View>

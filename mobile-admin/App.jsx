@@ -7,11 +7,11 @@ import InventoryScreen from './screens/InventoryScreen';
 import CandOsScreen from './screens/CandOsScreen';
 
 const NAV_TABS = [
-  { key: 'Home', label: 'Home', icon: '🏠' },
-  { key: 'Inventory', label: 'Inventory', icon: '🏢' },
-  { key: 'C & Os', label: 'C & Os', icon: '📋' },
-  { key: 'Governance', label: 'Governance', icon: '🏛️' },
-  { key: 'Insights', label: 'Insights', icon: '🔍' },
+  { key: 'Home', label: 'Home', icon: 'home-variant' },
+  { key: 'Inventory', label: 'Inventory', icon: 'package-variant-closed' },
+  { key: 'C & Os', label: 'C & Os', icon: 'clipboard-text-outline' },
+  { key: 'Governance', label: 'Governance', icon: 'bank-outline' },
+  { key: 'Insights', label: 'Insights', icon: 'magnify' },
 ];
 
 // Simple stand-in for the tabs that weren't part of this migration batch.

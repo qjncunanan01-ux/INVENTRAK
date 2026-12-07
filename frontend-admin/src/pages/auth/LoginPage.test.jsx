@@ -26,16 +26,6 @@ vi.mock('../../api', () => ({
   getMeta: vi.fn(() => Promise.reject(new Error('offline'))),
 }));
 
-vi.mock('framer-motion', () => ({
-  motion: {
-    div: ({ children }) => <div>{children}</div>,
-  },
-}));
-
-vi.mock('../../components/ShaderGradientBg', () => ({
-  default: () => null,
-}));
-
 vi.mock('../../hooks/usePageTitle', () => ({
   default: () => {},
 }));

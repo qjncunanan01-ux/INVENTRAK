@@ -56,7 +56,7 @@ async function seedTable(file, table) {
         const { error } = await client.from(table).upsert(items.slice(i, i + 500));
         if (error) throw new Error(`${table}: ${error.message}`);
       }
-      console.log(`  ✅ ${table}: ${items.length} items`);
+ console.log(` ${table}: ${items.length} items`);
     }
 
     // Store locations meta
@@ -66,7 +66,7 @@ async function seedTable(file, table) {
       idx: -1,
       data: locations,
     }]);
-    console.log(`  ✅ inventory_meta: ${locations.length} locations`);
+ console.log(` inventory_meta: ${locations.length} locations`);
     return;
   }
 
@@ -91,7 +91,7 @@ async function seedTable(file, table) {
     if (error) throw new Error(`${table}: ${error.message}`);
   }
 
-  console.log(`  ✅ ${table}: ${rows.length} rows`);
+ console.log(` ${table}: ${rows.length} rows`);
 }
 
 (async () => {
@@ -101,7 +101,7 @@ async function seedTable(file, table) {
     try {
       await seedTable(file, table);
     } catch (err) {
-      console.error(`  ❌ ${table}: ${err.message}`);
+ console.error(` ${table}: ${err.message}`);
     }
   }
 

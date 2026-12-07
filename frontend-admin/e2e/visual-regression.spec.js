@@ -29,21 +29,17 @@ import {
 //      metrics, different line breaks, different pixels. Fixed by self-hosting
 //      Inter (src/index.css + public/fonts/), which also makes the intended
 //      typeface real.
-//    · The login background — a WebGL shader animating forever, so two captures
-//      of the same page seconds apart already differed. Under
-//      `prefers-reduced-motion` it now renders the static gradient and never
-//      starts a canvas at all. Pausing it was not enough: a frozen WebGL frame
-//      is still a frame of WHATEVER MOMENT the scene initialised in, and two
-//      page loads were measured settling ~55% of pixels apart. With the canvas
-//      gone the capture is a CSS gradient, which is identical everywhere.
-//    · Motion in general — anime.js KPI counters, framer-motion entrance
-//      effects and recharts chart animations all paint different frames
-//      depending on timing, so a baseline could even be captured mid-animation.
-//      `page.emulateMedia({ reducedMotion: 'reduce' })` (in beforeEach) plus
-//      MotionConfig in App.jsx and the counter's own check make those static;
-//      the helpers here additionally wait for the region's text to stop
-//      changing before capturing. The `reducedMotion` option in test.use()
-//      below is NOT what did it — see the note in beforeEach.
+//    · The login background — a WebGL shader used to animate forever, so two
+//      captures of the same page seconds apart differed. It was replaced with a
+//      flat themed surface, so the screen is now static by construction and
+//      there is no canvas to freeze.
+//    · Motion in general — the template's anime.js KPI count-up and
+//      framer-motion entrance effects were removed (the KPI row renders its
+//      settled value immediately); only recharts chart animations remain, and
+//      `page.emulateMedia({ reducedMotion: 'reduce' })` (in beforeEach) makes
+//      those static. The helpers here additionally wait for the region's text
+//      to stop changing before capturing. The `reducedMotion` option in
+//      test.use() below is NOT what did it — see the note in beforeEach.
 //    · The clock — the dashboard prints "Updated <time>" and the range presets
 //      build their date range from today, so the page changed every second and
 //      every month. `page.clock.setFixedTime` freezes both.
@@ -365,7 +361,7 @@ test.describe('Visual Regression — Products Page', () => {
 test.describe('Visual Regression — Inventory Page', () => {
   test('inventory page — table view', async ({ page }) => {
     await loginAsOwner(page);
-    await page.getByRole('link', { name: /inventory levels/i }).click();
+    await page.getByRole('link', { name: /stock levels/i }).click();
     await page.waitForURL('**/inventory', { timeout: 10_000 });
     await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('[aria-label$="loading."]')).toHaveCount(0, { timeout: 20_000 });

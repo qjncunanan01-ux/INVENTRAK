@@ -847,34 +847,34 @@ This document maps every OWASP security checklist item to the exact module, endp
 
 ## 20 Essential Security Checks
 
-### 1. Hide API Keys ✅
+### 1. Hide API Keys 
 - **Implementation**: All secrets stored in environment variables (`process.env.*`)
 - **Files**: `backend/src/server_npmfree.js`, `backend/src/app.js`, `backend/src/notify.js`, `backend/src/payments.js`
 - **Key vars**: `JWT_SECRET`, `NPMFREE_TOKEN_SECRET`, `RESEND_API_KEY`, `PAYMONGO_SECRET_KEY`, `SUPABASE_KEY`
 - **Test**: `.gitignore` excludes `.env` and `.env.*` files
 
-### 2. Check Environment Variables ✅
+### 2. Check Environment Variables 
 - **Implementation**: Graceful fallbacks with console warnings for missing env vars
 - **Files**: `backend/src/server_npmfree.js:141-152`, `backend/src/app.js:74-82`
 - **Pattern**: `const SECRET = process.env.SECRET || 'fallback'; if (!process.env.SECRET) console.warn(...)`
 
-### 3. Check Keys in Git ✅
+### 3. Check Keys in Git 
 - **Implementation**: `.gitignore` excludes `.env`, `.env.*`, `*.pem`, `serviceAccount*.json`
 - **File**: `.gitignore:15-16`
 - **Verification**: `git log -p --all -S 'api_key' -- '*.env'` returns empty
 
-### 4. Protect Admin Routes ✅
+### 4. Protect Admin Routes 
 - **Implementation**: Role-based access control (RBAC) on every admin endpoint
 - **Files**: `backend/src/server_npmfree.js` (requireAuth function), `backend/src/app.js`
 - **Pattern**: `requireAuth(req, res, true, handler)` for the admin tier, `requireAuth(req, res, STAFF_TIER, handler)` for staff+ — the role lists come from `backend/src/roles.js` rather than being hardcoded per route
 - **Frontend**: `frontend-admin/src/App.jsx` RequireRole component redirects a role away from pages it may not open (staff land on `/inventory`, since the dashboard is a money/analytics surface)
 
-### 5. Add Auth ✅
+### 5. Add Auth 
 - **Implementation**: JWT tokens with HMAC-SHA256 signing, bcrypt password hashing
 - **Files**: `backend/src/password-hash.js` (bcrypt), `backend/src/server_npmfree.js` (token signing)
 - **Features**: Token revocation on logout, MFA (TOTP) for admin, recovery codes
 
-### 6. Check User Permissions ✅
+### 6. Check User Permissions 
 - **Implementation**: Five roles (owner, super_admin, admin, staff, customer) with distinct permission sets, resolved through explicit capability tiers
 - **Tiers**: `ADMIN_TIER` (admin, super_admin, owner) for every money/pricing/revenue route; `MANAGEMENT_TIER` (super_admin, owner) for account/role/permission management; `STAFF_TIER` (staff + the admin tiers) for daily inventory work
 - **Owner**: Full oversight + access decisions
@@ -887,61 +887,61 @@ This document maps every OWASP security checklist item to the exact module, endp
 - **Role-change audit**: every grant writes an `auth.role_change` audit entry (actor, actor role, target, granted role)
 - **Scan audit**: `POST /api/scan-events` records every QR/barcode scan — actor, role, decoded kind/target, storage area, raw payload — as a `scan.qr` audit entry (staff-or-admin)
 
-### 7. Sanitize User Inputs ✅
+### 7. Sanitize User Inputs 
 - **Implementation**: Input sanitization strips HTML tags and encodes special characters
 - **File**: `backend/src/sanitize.js`
 - **Functions**: `stripHtml()`, `sanitizeObject()`, `isValidName()`, `isValidEmail()`, `isValidPhone()`
 - **Applied to**: Product names, categories, descriptions, user registration fields
 
-### 8. Protect Against XSS ✅
+### 8. Protect Against XSS 
 - **Implementation**: Input sanitization + Content Security Policy headers
 - **Files**: `backend/src/sanitize.js`, `backend/src/server_npmfree.js:505,533-539`
 - **Headers**: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`
 - **Frontend**: React auto-escapes JSX by default
 
-### 9. SQL Injection Protection ✅
+### 9. SQL Injection Protection 
 - **Implementation**: Parameterized queries via better-sqlite3 prepared statements
 - **File**: `backend/src/app.js` — all SQL uses `?` placeholders, never string concatenation
 - **Pattern**: `db.prepare('SELECT * FROM users WHERE id = ?').get(userId)`
 
-### 10. Check Database Rules ✅
+### 10. Check Database Rules 
 - **Supabase**: Row Level Security (RLS) policies restrict access
 - **Firestore**: Security rules in ` firestore.rules`
 - **SQLite**: Application-level RBAC enforcement
 
-### 11. Add Rate Limiting ✅
+### 11. Add Rate Limiting 
 - **Implementation**: Exponential backoff lockout on failed login attempts
 - **File**: `backend/src/login-lockout.js`
 - **Config**: 5 failures → 5s lockout, doubles each breach, max 30 minutes
 - **Applied to**: Login, MFA verification, email verification, password reset
 - **Env vars**: `LOGIN_LOCKOUT_MAX_FAILURES`, `LOGIN_LOCKOUT_WINDOW_MS`, `LOGIN_LOCKOUT_BASE_MS`
 
-### 12. Set Spend Cap ✅
+### 12. Set Spend Cap 
 - **Implementation**: Not applicable — INVENTRAK is an inventory management system, not a payment processor
 - **Payment**: PayMongo integration is optional and read-only (checkout sessions)
 
-### 13. Secure File Uploads ✅ (upload surface retired with OCR)
+### 13. Secure File Uploads (upload surface retired with OCR)
 - **Implementation**: The OCR image-upload surface was removed with the OCR→QR migration — scanning sends only a short tag string now, so there is no user file upload left to validate
 - **QR input surface**: tag payloads are length-capped strings parsed by a strict grammar (`backend/src/qr-codes.js`) — arbitrary payloads (URLs, scripts) never resolve (contract-tested)
 
-### 14. CSRF Protection ✅
+### 14. CSRF Protection 
 - **Implementation**: Bearer token authentication (not cookie-based) inherently prevents CSRF
 - **Reason**: CSRF attacks exploit browsers auto-attaching cookies. INVENTRAK uses Authorization headers which browsers never auto-attach.
 - **Double-submit**: Optional CSRF middleware available in `backend/src/csrf.js`
 
-### 15. Check CORS Settings ✅
+### 15. Check CORS Settings 
 - **Implementation**: Configurable allowed origins via environment variable
 - **File**: `backend/src/server_npmfree.js:516-526`, `backend/src/app.js:419-425`
 - **Config**: `CORS_ORIGINS=https://inventrak-admin.onrender.com`
 - **Pattern**: Only explicitly listed origins are allowed in production
 
-### 16. Enable HTTPS ✅
+### 16. Enable HTTPS 
 - **Implementation**: HSTS headers + HTTP-to-HTTPS redirect
 - **Files**: `backend/src/server_npmfree.js:533-539`, `backend/src/app.js:436-442`
 - **Headers**: `Strict-Transport-Security: max-age=31536000; includeSubDomains`
 - **Redirect**: 301 redirect from HTTP to HTTPS behind Render proxy
 
-### 17. Add Security Headers ✅
+### 17. Add Security Headers 
 - **Implementation**: Defense-in-depth headers on every response
 - **File**: `backend/src/server_npmfree.js:533-539`
 - **Headers**:
@@ -951,18 +951,18 @@ This document maps every OWASP security checklist item to the exact module, endp
   - `X-XSS-Protection: 0` (modern best practice — lets CSP handle XSS)
   - `Permissions-Policy: microphone=(), geolocation=()`
 
-### 18. Secure Cookies ✅
+### 18. Secure Cookies 
 - **Implementation**: No cookies used for authentication — JWT tokens stored in memory only
 - **Reason**: Eliminates cookie theft, CSRF, and session fixation attacks
 - **Mobile**: Tokens stored in React state (cleared on app restart)
 
-### 19. Disable Debug Mode ✅
+### 19. Disable Debug Mode 
 - **Implementation**: No debug logging in production builds
 - **Files**: `backend/src/server_npmfree.js`, `backend/src/app.js`
 - **Pattern**: `console.warn` only for security-critical misconfigurations (missing secrets)
 - **Audit**: `backend/src/audit.js` logs security events without exposing internals
 
-### 20. Check Production Settings ✅
+### 20. Check Production Settings 
 - **Implementation**: Environment-based configuration with safe defaults
 - **File**: `backend/src/config.js` — all tunable constants
 - **Features**:
@@ -1338,15 +1338,15 @@ docker-compose up --build
 ## OWASP Compliance
 
 All 40 checklist items verified in `SECURITY.md`:
-- Authentication: 6/6 ✅
-- Authorization: 5/5 ✅
-- Session Management: 5/5 ✅
-- Input Validation: 4/4 ✅
-- Error Handling: 3/3 ✅
-- Logging: 6/6 ✅
-- Cryptography: 4/4 ✅
-- Secure Code: 4/4 ✅
-- Database: 4/4 ✅
+- Authentication: 6/6 
+- Authorization: 5/5 
+- Session Management: 5/5 
+- Input Validation: 4/4 
+- Error Handling: 3/3 
+- Logging: 6/6 
+- Cryptography: 4/4 
+- Secure Code: 4/4 
+- Database: 4/4 
 
 
 ---
@@ -2092,7 +2092,7 @@ frontend-admin/src/
                               # governance/ account/ + auth/ login, layout/
                               # shell) — see §16
   pages/*.test.js               # tree-wide source guards (a11y, layout)
-  components/                 # LiquidGlassCard, AnimatedCounter, …
+  components/                 # shared panels, money mask, sheet helpers, …
   *.test.jsx                  # shared helper suites (roles, qr, cost-sheet, …)
 
 mobile-client/src/
@@ -2140,7 +2140,7 @@ it is wired into `npm run verify` for that reason.
 
 ---
 
-## ⚡ How to show this without showing the code
+## How to show this without showing the code
 
 This is the section to rehearse. **None of these algorithms require showing
 source.** Each one is visible in the running app — the formula renders *beside*
@@ -2283,7 +2283,7 @@ The pair is complementary and the combinations are the actual insight:
 
 | | Fast (F) | Slow (S) | Non-moving (N) |
 |---|---|---|---|
-| **Class A** | ★ protect — the core business | review price / range | **investigate — high value, dead stock** |
+| **Class A** | protect — the core business | review price / range | **investigate — high value, dead stock** |
 | **Class C** | fine | minor | ignore |
 
 ### Formula (as implemented — `backend/src/fsn.js`)
@@ -2322,7 +2322,7 @@ The page sorts **N → S → F** so the dead stock the owner must act on surface
 | Oatbedient Artisan Oatmilk Barista | 0 | — | — | **N** | no sale in the window |
 | Acc Caramel Syrup (1KG) | 0 | — | — | **N** | no sale in the window |
 
-> ⚠️ **Reproducibility caveat — state this if challenged.** ABC is
+> **Reproducibility caveat — state this if challenged.** ABC is
 > time-invariant: it reads the whole ledger, so the numbers above are exact and
 > reproducible forever. **FSN is time-*dependent*** — `recency` is measured
 > against the current date, so classes shift as the calendar moves. That is
@@ -2620,7 +2620,7 @@ and they must not collapse into each other:
 |---|---|---|
 | `380` | **set** the cost to 380 | unambiguous |
 | `-` / `clear` / `none` | **clear** to "not costed" | spelled out deliberately |
-| *(blank)* | **leave alone** | ⚠️ the safe default |
+| *(blank)* | **leave alone** | the safe default |
 | `abc` | **junk — report it** | never silently 0 |
 
 **Why blank must mean "leave alone":** defaulting blank → clear is the
@@ -3001,7 +3001,7 @@ order shared by the SQLite and npm-free backends, so this reproduces
 
 ---
 
-## 1. Core Platform & Deployment — 6/6 ✅
+## 1. Core Platform & Deployment — 6/6 
 
 - [x] Backend API with all business modules (`/api/*`, Swagger docs at `/api/docs`)
 - [x] Three swappable storage drivers — JSON (dev), Firestore, Supabase (live) — one interface
@@ -3023,7 +3023,7 @@ order shared by the SQLite and npm-free backends, so this reproduces
 - [x] **Customer Records** — the business entity behind orders and sales, distinct from a login account, resolved by user_id → email → name and enriched rather than duplicated; admin read/edit API plus an idempotent backfill of the 612 pre-existing sales rows
 - [ ] External security review / penetration test write-up for the paper
 
-## 3. Role-Based Access & Approvals — 4/4 ✅
+## 3. Role-Based Access & Approvals — 4/4 
 
 - [x] Three roles wired end-to-end: Customer / Staff / Owner(Admin)
 - [x] Maker–approver queue: staff stock adjustments stay *pending* until the owner approves
@@ -3085,7 +3085,8 @@ order shared by the SQLite and npm-free backends, so this reproduces
 - [ ] Webhook endpoint for automatic payment confirmation
 - [ ] Payment receipt/records screen for admins
 
-## 10. Paper, Testing & Presentation — 1/8 ⬅️ *the remaining 40% lives here*
+## 10. Paper, Testing & Presentation — 1/8 ⬅
+ *the remaining 40% lives here*
 
 - [ ] Capstone manuscript: Chapters 1–3 (final-form)
 - [ ] Capstone manuscript: Chapter 4 (methodology/system architecture) with screenshots
@@ -3144,7 +3145,7 @@ talks to the live backend from any network.
 - Demo customer (mobile): `customer` / `customer123`
 - Google sign-in: any approved test Gmail — creates/links an account by email
 
-**⚠️ Demo-day notes — read before the demo (both verified live Aug 15):**
+** Demo-day notes — read before the demo (both verified live Aug 15):**
 
 1. **The verification email only reaches ONE inbox.** Resend's free
    `onboarding@resend.dev` sender delivers only to the email that owns the
@@ -3924,7 +3925,7 @@ Other hardening already built in (all covered by `backend/src/test/security.test
   `cd backend && npx firebase deploy --only firestore:rules` (or paste it in the
   Firebase console → Firestore Database → Rules).
 - **Login lockout** — brute-force lockout with exponential backoff (already
-  documented above; see `backend/src/login-lockout.js`).- **Secret scan CI** — `.github/workflows/ci.yml` fails the build if any private
+  documented above; see `backend/src/login-lockout.js`).- **Secret scan CI** — `.github/workflows/ci.yml` fails the build if any private
   key / service-account / API key pattern is committed.
 
 Known dependency advisories (tracked, not auto-fixed because the fix is breaking):

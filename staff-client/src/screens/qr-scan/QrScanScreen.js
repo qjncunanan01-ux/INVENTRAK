@@ -189,7 +189,6 @@ export default function QrScanScreen() {
   if (!permission.granted) {
     return (
       <View style={styles.center}>
-        <Text style={styles.lockGlyph}>📷</Text>
         <Text style={styles.lockTitle}>Camera access needed</Text>
         <Text style={styles.lockBody}>
           This module uses the camera to read the QR/barcode tag you point it at.
@@ -199,7 +198,7 @@ export default function QrScanScreen() {
         </TouchableOpacity>
         <Text style={styles.lockOr}>or</Text>
         <TouchableOpacity style={[styles.btn, styles.manualDenied]} onPress={() => setManualOpen(true)} activeOpacity={0.85}>
-          <Text style={styles.manualDeniedText}>⌨  Enter Code Manually</Text>
+          <Text style={styles.manualDeniedText}>Enter Code Manually</Text>
         </TouchableOpacity>
         {manualSheet}
       </View>
@@ -234,7 +233,7 @@ export default function QrScanScreen() {
           under a tag when the camera can't read it — damaged tag, glare, or a
           broken camera. Resolves through the exact same pipeline as a scan. */}
       <TouchableOpacity style={styles.manualPill} onPress={() => setManualOpen(true)} activeOpacity={0.85}>
-        <Text style={styles.manualPillText}>⌨  Enter Code Manually</Text>
+        <Text style={styles.manualPillText}>Enter Code Manually</Text>
       </TouchableOpacity>
 
       {/* Location-tag result: that storage area's stock, inline */}
@@ -243,7 +242,7 @@ export default function QrScanScreen() {
           <View style={styles.locHead}>
             <Text style={styles.locTitle}>Stock at {locView.name}</Text>
             <TouchableOpacity onPress={() => setLocView(null)} hitSlop={8}>
-              <Text style={styles.locClear}>✕</Text>
+              <Text style={styles.locClear}>Clear</Text>
             </TouchableOpacity>
           </View>
           {locView.rows.length === 0 ? (

@@ -367,11 +367,11 @@ export default function OrderInquiriesPage({ onLogout }) {
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
           <Button size="small" onClick={() => setDetails(order)}>Details</Button>
           {companyDemo ? (
-            <Button size="small" variant="contained" color="secondary" startIcon={<span>✓</span>} onClick={() => handleConfirmAction(order.id, 'approved')}>Confirm & reserve</Button>
+            <Button size="small" variant="contained" color="secondary" onClick={() => handleConfirmAction(order.id, 'approved')}>Confirm & reserve</Button>
           ) : (
             <Button size="small" variant="contained" color="primary" disabled={!mayStartPreparing} onClick={() => handleConfirmAction(order.id, 'preparing')}>{startLabel}</Button>
           )}
-          {order.payment_status !== 'paid' ? <Button size="small" variant="contained" color="error" startIcon={<span>✕</span>} onClick={() => handleConfirmAction(order.id, 'rejected')}>Reject</Button> : null}
+          {order.payment_status !== 'paid' ? <Button size="small" variant="contained" color="error" onClick={() => handleConfirmAction(order.id, 'rejected')}>Reject</Button> : null}
         </Box>
       );
     }
@@ -404,13 +404,13 @@ export default function OrderInquiriesPage({ onLogout }) {
     if (order.status === 'fulfilled') {
       return (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-          <Button size="small" variant="contained" color="success" startIcon={<span>🏠</span>} onClick={() => handleConfirmAction(order.id, 'delivered')}>Mark Delivered</Button>
+          <Button size="small" variant="contained" color="success" onClick={() => handleConfirmAction(order.id, 'delivered')}>Mark Delivered</Button>
           <Button size="small" variant="outlined" onClick={() => setDetails(order)}>Details</Button>
         </Box>
       );
     }
     if (order.status === 'delivered') {
-      return <Box><Chip label="✓ Delivered" color="success" size="small" variant="outlined" /><Button size="small" onClick={() => setDetails(order)}>Details / return review</Button></Box>;
+      return <Box><Chip label="Delivered" color="success" size="small" variant="outlined" /><Button size="small" onClick={() => setDetails(order)}>Details / return review</Button></Box>;
     }
     if (order.status === 'cancelled') {
       return <Chip label="Cancelled by customer" size="small" variant="outlined" />;

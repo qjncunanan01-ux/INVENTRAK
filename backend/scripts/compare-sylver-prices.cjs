@@ -91,7 +91,7 @@ if (priceMismatches.length) {
     console.log(`  ${m.name}: local ₱${m.localPrice} → website ₱${m.feedPrice} (${m.feedTitle})`);
   }
 } else {
-  console.log('✅ All prices match!');
+ console.log(' All prices match!');
 }
 
 if (feedOnly.length) {

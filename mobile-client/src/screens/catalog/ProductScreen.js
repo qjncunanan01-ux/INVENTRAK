@@ -23,7 +23,6 @@ import {
   stockStatus,
 } from '../../product-enrichment';
 import { useThemeColors } from '../../theme-context';
-import AnimatedEntry from '../../AnimatedEntry';
 
 const SORT_OPTIONS = [
   { key: 'default', label: 'Default' },
@@ -379,7 +378,6 @@ export default function ProductScreen({ route, navigation }) {
           >
             <View style={styles.addedBackdrop}>
               <View style={styles.addedCard}>
-                <Text style={styles.addedGlyph}>🛒</Text>
                 <Text style={styles.addedTitle}>Added to cart</Text>
                 <Text style={styles.addedName} numberOfLines={2}>{productTitle(addedToCart)}</Text>
                 <Text style={styles.addedPrice}>₱{Number(addedToCart.price || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
@@ -443,7 +441,7 @@ export default function ProductScreen({ route, navigation }) {
             onPress={() => { setCategoryGroup([]); setGroupLabel(''); }}
           >
             <Text style={[styles.chipText, styles.chipTextActive]}>
-              {groupLabel || 'Group'} ✕
+              {groupLabel || 'Group'}  Clear
             </Text>
           </TouchableOpacity>
         )}
@@ -493,7 +491,7 @@ export default function ProductScreen({ route, navigation }) {
         columnWrapperStyle={styles.rowWrap}
         contentContainerStyle={styles.listContent}
         renderItem={({ item, index }) => (
-          <AnimatedEntry delay={Math.min(index * 60, 480)} preset="pop" duration={350} style={styles.gridCell}>
+          <View style={styles.gridCell}>
             <TouchableOpacity style={styles.card} onPress={() => setSelected(item)} accessibilityLabel={`${item.name}, ${item.category}, ₱${item.price}`} accessibilityRole="button">
               <View style={styles.cardTop}>
                 {item.image ? (
@@ -524,7 +522,7 @@ export default function ProductScreen({ route, navigation }) {
               <Text style={styles.cardPrice}>₱{Number(item.price || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
               <StockPill total={stockMap[Number(item.id)]} styles={styles} colors={colors} />
             </TouchableOpacity>
-          </AnimatedEntry>
+          </View>
         )}
         ListEmptyComponent={<Text style={styles.empty}>No products found.</Text>}
       />
@@ -586,13 +584,9 @@ const createStyles = (colors) => StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 16,
     borderWidth: 1,
-    elevation: 1,
     marginBottom: 12,
     padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
+    boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.05)',
   },
   cardTop: { minHeight: 42 },
   // White tile + 'contain' (Shopee/Lazada pattern): product photos are shot
@@ -706,15 +700,11 @@ const createStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.brandPrimary,
     borderRadius: 16,
-    elevation: 3,
     height: 48,
     justifyContent: 'center',
     position: 'absolute',
     right: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
+    boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.2)',
     top: 4,
     width: 48,
   },

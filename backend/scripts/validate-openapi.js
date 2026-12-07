@@ -32,7 +32,7 @@ async function main() {
     throw new Error(`Operations missing operationId: ${missing.join(', ')}`);
   }
 
-  console.log(`✓ openapi.json is a valid OpenAPI ${api.openapi} document`);
+ console.log(` openapi.json is a valid OpenAPI ${api.openapi} document`);
   console.log(
     `  ${Object.keys(api.paths).length} paths, ${Object.keys(api.components.schemas || {}).length} schemas, ${missing.length === 0 ? 'all operationIds present' : ''}`,
   );
@@ -41,7 +41,7 @@ async function main() {
 main().then(
   () => process.exit(0),
   err => {
-    console.error(`✗ INVALID: ${err.message}`);
+ console.error(` INVALID: ${err.message}`);
     process.exit(1);
   },
 );

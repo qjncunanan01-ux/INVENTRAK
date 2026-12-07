@@ -25,6 +25,7 @@ const ROUTE_TITLES = {
   '/reports': 'Reports',
   '/backup': 'Backup & Restore',
   '/security': 'Security',
+  '/accounts': 'Accounts & Permissions',
 };
 
 /**

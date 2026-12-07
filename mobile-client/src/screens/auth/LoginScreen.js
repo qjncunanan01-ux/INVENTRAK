@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Button, Image, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
@@ -8,7 +7,6 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { API_BASE_URL, login, setSessionDetails, setSessionUsername, setToken } from '../../api';
 import BackButton from '../../BackButton';
 import { useThemeColors } from '../../theme-context';
-import AnimatedEntry from '../../AnimatedEntry';
 import { company } from '../../theme';
 
 // Customer demo account used by the quick-fill button (matches the seeded
@@ -196,13 +194,7 @@ export default function LoginScreen({ navigation }) {
   };
 
   return (
-    <LinearGradient
-      colors={[colors.brandPrimary, colors.brandSecondary || colors.brandPrimary, colors.background]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0.5, y: 1 }}
-      style={styles.container}
-    >
-      <AnimatedEntry delay={0}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
         {/* Top-left back pill — escaping the login screen is one obvious tap
           (the old bottom link was easy to miss). */}
         <BackButton navigation={navigation} label="Back to store" />
@@ -296,8 +288,7 @@ export default function LoginScreen({ navigation }) {
         {/* Build marker makes it easy to identify an outdated install. */}
         <Text style={styles.versionNote}>v{APP_VERSION}</Text>
 
-      </AnimatedEntry>
-    </LinearGradient>
+    </View>
   );
 }
 

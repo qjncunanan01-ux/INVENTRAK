@@ -112,13 +112,17 @@ router.get('/:id', (req, res) => {
   res.json(shapeProducts([row])[0]);
 });
 
-// POST /api/products
-router.post('/', authenticateToken, adminOnly, validate({
+// ProductInput (openapi.json): the rules create and update share, so they
+// cannot drift.
+const PRODUCT_INPUT = {
   name: { required: true, maxLength: 200 },
   category: { required: true, maxLength: 100 },
   price: { required: true, type: 'number', min: 0 },
   image: { maxLength: 300 },
-}), (req, res) => {
+};
+
+// POST /api/products
+router.post('/', authenticateToken, adminOnly, validate(PRODUCT_INPUT), (req, res) => {
   const { name, category, brand, description, size, unit, price, cost, status, image, sku } = req.body;
   // Cost of goods (optional). Null means "not costed" — costing then skips this
   // product honestly rather than guessing (see costing.js cost_basis).
@@ -149,7 +153,13 @@ router.post('/', authenticateToken, adminOnly, validate({
 });
 
 // PUT /api/products/:id
-router.put('/:id', authenticateToken, adminOnly, (req, res) => {
+//
+// The update is a full replace — an omitted column is cleared (send
+// `cost: null` to clear a cost) — so it validates the same ProductInput rules
+// as create. Without them a body missing name/category/price nulled every
+// column and still answered 200, and the product disappeared from the
+// catalog.
+router.put('/:id', authenticateToken, adminOnly, validate(PRODUCT_INPUT), (req, res) => {
   const existing = db.prepare('SELECT id FROM products WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Product not found' });
 

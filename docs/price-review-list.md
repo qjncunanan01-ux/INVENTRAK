@@ -5,7 +5,7 @@ reviewed against the live Sylver kyte.site catalog (including products whose
 names were hidden inside page-shell parse artifacts — those decoded to real
 names + prices). Result: **72 applied, 5 already correct, 4 genuinely unmatched.**
 
-## ✅ Applied (72) — price updated to the Sylver website price
+## Applied (72) — price updated to the Sylver website price
 
 | App product | Category | Old price | New price | Matched web product |
 |---|---|---|---|---|
@@ -82,7 +82,7 @@ names + prices). Result: **72 applied, 5 already correct, 4 genuinely unmatched.
 | Ever-Whip | Whip Cream | ₱350 | ₱215 | Everwhip Nondairy Whipping Cream (1L) |
 | Vivo | Whip Cream | ₱350 | ₱195 | Vivo Ambient Cream (1L) |
 
-## ✅ Already correct (5) — app price already equals the Sylver website price
+## Already correct (5) — app price already equals the Sylver website price
 
 | App product | Category | Price |
 |---|---|---|
@@ -92,7 +92,7 @@ names + prices). Result: **72 applied, 5 already correct, 4 genuinely unmatched.
 | Dabba Elegant Cups 12oz | Cups and Lid | ₱198 |
 | Arla Full Cream Milk | Full Cream Milk | ₱1120 |
 
-## ⚠️ Still unmatched (4) — no corresponding product on the Sylver website
+## Still unmatched (4) — no corresponding product on the Sylver website
 
 | App product | Category | App price | Note |
 |---|---|---|---|

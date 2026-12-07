@@ -40,7 +40,6 @@ export function useLoginGate(
     >
       <View style={styles.backdrop}>
         <View style={styles.card}>
-          <Text style={styles.glyph}>🔒</Text>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.body}>{body}</Text>
           <TouchableOpacity
@@ -104,6 +103,5 @@ const createStyles = (colors) => StyleSheet.create({
     padding: 24,
     width: '100%',
   },
-  glyph: { fontSize: 34, marginBottom: 8 },
   title: { color: colors.textPrimary, fontSize: 19, fontWeight: '800', textAlign: 'center' },
 });

@@ -346,7 +346,7 @@ export default function OrderInquiryScreen({ route, navigation }) {
       {!isLoggedIn ? (
         <View style={styles.guestBanner}>
           <Text style={styles.guestBannerText}>
-            🔒 You'll need a free account to submit — log in or create one when
+            You'll need a free account to submit — log in or create one when
             you're ready to place your order.
           </Text>
         </View>
@@ -601,7 +601,7 @@ export default function OrderInquiryScreen({ route, navigation }) {
           accessibilityRole="checkbox"
           accessibilityState={{ checked: termsAccepted }}
         >
-          <Text style={styles.termsCheck}>{termsAccepted ? '☑' : '☐'}</Text>
+          <Text style={styles.termsCheck}>{termsAccepted ? '[x]' : '[ ]'}</Text>
           <Text style={styles.termsCheckText}>I have read and agree to these terms.</Text>
         </TouchableOpacity>
         {showFieldError('terms') && !termsAccepted ? <Text style={styles.fieldError}>Accept the terms to place your order.</Text> : null}
@@ -617,7 +617,6 @@ export default function OrderInquiryScreen({ route, navigation }) {
       {/* Validation / submit error dialog */}
       <Dialog
         visible={showError}
-        glyph="⚠️"
         title="Almost there"
         body={errorMsg}
         confirmLabel="Got it"
@@ -628,7 +627,6 @@ export default function OrderInquiryScreen({ route, navigation }) {
       {/* Order placed confirmation for payment methods without a hosted checkout. */}
       <Dialog
         visible={showSuccess}
-        glyph="🎉"
         title="Order Placed"
         body={COMPANY_DEMO
           ? `Your order (${successInfo.count} item${successInfo.count === 1 ? '' : 's'}, ${successInfo.method}) has been submitted. The store will review it shortly.`
@@ -655,7 +653,6 @@ export default function OrderInquiryScreen({ route, navigation }) {
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalGlyph}>🔒</Text>
             <Text style={styles.modalTitle}>Account Required</Text>
             <Text style={styles.modalBody}>
               Create a free account or log in to place your order.

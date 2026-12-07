@@ -243,11 +243,11 @@ function main() {
   if (!selfTest()) broken.push('[guard] the reachability walker failed its own A->B->C self-test');
 
   if (broken.length) {
-    console.error('✗ screen structure check FAILED:');
+ console.error(' screen structure check FAILED:');
     for (const b of broken) console.error(` ${b}`);
     process.exit(1);
   }
-  for (const r of results) console.log(`✓ ${r.name}: ${r.summary}`);
+ for (const r of results) console.log(` ${r.name}: ${r.summary}`);
 }
 
 main();

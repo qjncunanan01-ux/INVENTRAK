@@ -73,29 +73,29 @@ storage drivers is why the spec's structure was not adopted wholesale.
 
 | # | Spec table | Status | Where it actually lives |
 |---|---|---|---|
-| 1 | Users | ✅ Present | `users` — `schema.js` / Supabase `users` |
-| 2 | Roles | ⚠️ Inlined | `users.role` TEXT enum |
-| 3 | Products | ✅ Present | `products` |
-| 4 | Categories | ⚠️ Inlined | `products.category` TEXT; `GET /api/products/categories` |
-| 5 | QR Codes | ⚠️ Inlined | `qr-codes.js` — code, not a table |
-| 6 | Inventory Locations | ✅ Present | `locations` (SQLite) / `inventory_meta` (Supabase) |
-| 7 | Stock Records | ✅ Present | `stock` — `UNIQUE(product_id, location_id)` |
-| 8 | Stock Movements | ✅ Present | `stock_movements` |
-| 9 | Stock Transfers | ✅ Present | `stock_transfers` — full pending/approve/reject lifecycle |
-| 10 | Stock Adjustments | ✅ Present | `stock_adjustments` — full pending/approve/reject lifecycle |
-| 11 | Batch Records | ✅ Present | `stock_lots` — FIFO/FEFO ledger |
-| 12 | Recipes | ❌ Absent | — |
-| 13 | Recipe Requirements | ❌ Absent | — |
-| 14 | Recommendation Rules | ❌ Absent | — (see §6 — naming collision) |
-| 15 | Order Inquiries | ✅ Present | `order_inquiries` |
-| 16 | Order Items | ⚠️ Inlined | `order_inquiries.products` TEXT blob, normalized by `product-lines.js` |
-| 17 | Costing Records | ✅ Present | `costing_records` — immutable snapshot per inquiry (`backend/src/costing.js`) |
-| 18 | Customer Records | ✅ Present | `customers` + `customer_id` on inquiries and sales (`backend/src/customers.js`) |
-| 19 | Customer Purchase History | ⚠️ Partial | `sales_transactions`, keyed on `customer_name` TEXT |
-| 20 | Reports | ❌ Absent | Computed live at `GET /api/reports` + CSV export |
-| 21 | Notifications | ⚠️ Partial | `inventory_alerts` — stock alerts only, no `user_id` |
-| 22 | Approval Logs | ⚠️ Inlined | `status`/`decided_by`/`decided_at` on the request rows |
-| 23 | Activity Logs | ⚠️ Dormant | `audit.js` → `audit_log` — **code complete, env vars unset** |
+| 1 | Users | Present | `users` — `schema.js` / Supabase `users` |
+| 2 | Roles | Inlined | `users.role` TEXT enum |
+| 3 | Products | Present | `products` |
+| 4 | Categories | Inlined | `products.category` TEXT; `GET /api/products/categories` |
+| 5 | QR Codes | Inlined | `qr-codes.js` — code, not a table |
+| 6 | Inventory Locations | Present | `locations` (SQLite) / `inventory_meta` (Supabase) |
+| 7 | Stock Records | Present | `stock` — `UNIQUE(product_id, location_id)` |
+| 8 | Stock Movements | Present | `stock_movements` |
+| 9 | Stock Transfers | Present | `stock_transfers` — full pending/approve/reject lifecycle |
+| 10 | Stock Adjustments | Present | `stock_adjustments` — full pending/approve/reject lifecycle |
+| 11 | Batch Records | Present | `stock_lots` — FIFO/FEFO ledger |
+| 12 | Recipes | Absent | — |
+| 13 | Recipe Requirements | Absent | — |
+| 14 | Recommendation Rules | Absent | — (see §6 — naming collision) |
+| 15 | Order Inquiries | Present | `order_inquiries` |
+| 16 | Order Items | Inlined | `order_inquiries.products` TEXT blob, normalized by `product-lines.js` |
+| 17 | Costing Records | Present | `costing_records` — immutable snapshot per inquiry (`backend/src/costing.js`) |
+| 18 | Customer Records | Present | `customers` + `customer_id` on inquiries and sales (`backend/src/customers.js`) |
+| 19 | Customer Purchase History | Partial | `sales_transactions`, keyed on `customer_name` TEXT |
+| 20 | Reports | Absent | Computed live at `GET /api/reports` + CSV export |
+| 21 | Notifications | Partial | `inventory_alerts` — stock alerts only, no `user_id` |
+| 22 | Approval Logs | Inlined | `status`/`decided_by`/`decided_at` on the request rows |
+| 23 | Activity Logs | Dormant | `audit.js` → `audit_log` — **code complete, env vars unset** |
 
 **Totals: 11 present · 7 inlined or partial · 5 absent.**
 

@@ -62,8 +62,7 @@ export function Toaster() {
 
   if (!toast) return null;
   return (
-    // box-none lets touches pass through everything except the pill itself.
-    <Animated.View style={[styles.wrap, { opacity, transform: [{ translateY }] }]} pointerEvents="box-none">
+    <Animated.View style={[styles.wrap, { opacity, transform: [{ translateY }] }]}>
       <TouchableOpacity
         style={styles.pill}
         activeOpacity={0.92}
@@ -86,15 +85,11 @@ const createStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#22320f',
     borderRadius: 22,
-    elevation: 6,
     flexDirection: 'row',
     maxWidth: '86%',
     paddingHorizontal: 16,
     paddingVertical: 11,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
+    boxShadow: '0px 2px 6px rgba(0, 0, 0, 0.25)',
   },
   text: { color: '#fff', flexShrink: 1, fontSize: 13, fontWeight: '600' },
   wrap: {
@@ -103,6 +98,7 @@ const createStyles = (colors) => StyleSheet.create({
     right: 0,
     bottom: 76, // clears the ~60px tab bar + safe area
     alignItems: 'center',
+    pointerEvents: 'box-none', // touches pass through everything except the pill
     zIndex: 1000,
   },
 });

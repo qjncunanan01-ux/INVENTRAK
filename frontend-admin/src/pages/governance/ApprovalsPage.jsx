@@ -163,9 +163,9 @@ export default function ApprovalsPage({ onLogout }) {
                   <TableCell>
                     <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
                       <Button size="small" variant="contained" color="success" onClick={() => decide('adjustment', r.id, 'approve')}>
-                        {r.expiry_date ? '✓ Approve & stamp expiry' : '✓ Approve'}
+                        {r.expiry_date ? 'Approve & stamp expiry' : 'Approve'}
                       </Button>
-                      <Button size="small" variant="outlined" color="error" onClick={() => decide('adjustment', r.id, 'reject', comments[`adjustment-${r.id}`])}>✕ Reject</Button>
+                      <Button size="small" variant="outlined" color="error" onClick={() => decide('adjustment', r.id, 'reject', comments[`adjustment-${r.id}`])}>Reject</Button>
                     </Box>
                     {/* Typing here turns a rejection into a correction request:
                         the submitter's Requests screen shows it on its next
@@ -215,8 +215,8 @@ export default function ApprovalsPage({ onLogout }) {
                   <TableCell>{new Date(r.created_at).toLocaleDateString()}</TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-                      <Button size="small" variant="contained" color="success" onClick={() => decide('transfer', r.id, 'approve')}>✓ Approve</Button>
-                      <Button size="small" variant="outlined" color="error" onClick={() => decide('transfer', r.id, 'reject', comments[`transfer-${r.id}`])}>✕ Reject</Button>
+                      <Button size="small" variant="contained" color="success" onClick={() => decide('transfer', r.id, 'approve')}>Approve</Button>
+                      <Button size="small" variant="outlined" color="error" onClick={() => decide('transfer', r.id, 'reject', comments[`transfer-${r.id}`])}>Reject</Button>
                     </Box>
                     <TextField
                       size="small"

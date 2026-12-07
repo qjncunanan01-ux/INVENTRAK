@@ -198,6 +198,16 @@ async function runDrill(driver) {
     });
     assert.equal(product.status, 201, `${driver.name}: marker product created (${product.text.slice(0, 200)})`);
 
+    // The marker inquiry below names this product, and an order line that
+    // resolves to the catalog is checked against the stock ledger, so give it
+    // stock before ordering.
+    const stocked = await http(server.url, '/api/stock-movement', {
+      method: 'POST',
+      token: admin.json.token,
+      body: { product_id: product.json.id, qty: 5, type: 'stock-in', dst_location: 1 },
+    });
+    assert.equal(stocked.status, 200, `${driver.name}: marker product stocked (${stocked.text.slice(0, 200)})`);
+
     const registered = await http(server.url, '/api/auth/register', {
       method: 'POST',
       body: {

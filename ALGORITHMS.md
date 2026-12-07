@@ -24,7 +24,7 @@ it is wired into `npm run verify` for that reason.
 
 ---
 
-## ⚡ How to show this without showing the code
+## How to show this without showing the code
 
 This is the section to rehearse. **None of these algorithms require showing
 source.** Each one is visible in the running app — the formula renders *beside*
@@ -167,7 +167,7 @@ The pair is complementary and the combinations are the actual insight:
 
 | | Fast (F) | Slow (S) | Non-moving (N) |
 |---|---|---|---|
-| **Class A** | ★ protect — the core business | review price / range | **investigate — high value, dead stock** |
+| **Class A** | protect — the core business | review price / range | **investigate — high value, dead stock** |
 | **Class C** | fine | minor | ignore |
 
 ### Formula (as implemented — `backend/src/fsn.js`)
@@ -206,7 +206,7 @@ The page sorts **N → S → F** so the dead stock the owner must act on surface
 | Oatbedient Artisan Oatmilk Barista | 0 | — | — | **N** | no sale in the window |
 | Acc Caramel Syrup (1KG) | 0 | — | — | **N** | no sale in the window |
 
-> ⚠️ **Reproducibility caveat — state this if challenged.** ABC is
+> **Reproducibility caveat — state this if challenged.** ABC is
 > time-invariant: it reads the whole ledger, so the numbers above are exact and
 > reproducible forever. **FSN is time-*dependent*** — `recency` is measured
 > against the current date, so classes shift as the calendar moves. That is
@@ -504,7 +504,7 @@ and they must not collapse into each other:
 |---|---|---|
 | `380` | **set** the cost to 380 | unambiguous |
 | `-` / `clear` / `none` | **clear** to "not costed" | spelled out deliberately |
-| *(blank)* | **leave alone** | ⚠️ the safe default |
+| *(blank)* | **leave alone** | the safe default |
 | `abc` | **junk — report it** | never silently 0 |
 
 **Why blank must mean "leave alone":** defaulting blank → clear is the

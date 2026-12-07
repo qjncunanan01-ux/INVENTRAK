@@ -41,6 +41,7 @@ fs.writeFileSync(path.join(process.env.INVENTRAK_DATA_DIR, 'stock_movements.json
 const { app, seedDatabase } = require('../app');
 const { db } = require('../db');
 const { createServer } = require('../server_npmfree');
+const { listenOn } = require('./listen');
 const { ORDER_TERMS_VERSION } = require('../catalog-orders/order-terms');
 
 // `token.<role>` is populated for every seeded demo account so suites can
@@ -59,9 +60,11 @@ let npmfreeServer;
 async function bootBoth() {
   try {
     seedDatabase();
-    sqliteServer = app.listen(0);
+    // Await the 'listening' event before reading the port: on newer Node,
+    // listen(0) returns an unbound server and address() is null here.
+    sqliteServer = await listenOn(app.listen(0));
     sqlite.url = `http://127.0.0.1:${sqliteServer.address().port}`;
-    npmfreeServer = createServer(0);
+    npmfreeServer = await listenOn(createServer(0));
     npmfree.url = `http://127.0.0.1:${npmfreeServer.address().port}`;
 
     // Every seeded demo account, per role (roles.js). Username/key differ for

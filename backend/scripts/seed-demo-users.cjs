@@ -35,7 +35,7 @@ const DEMO_USERS = [
 const reset = process.argv.includes('--reset');
 
 function fail(message) {
-  console.error(`✖ ${message}`);
+ console.error(` ${message}`);
   process.exit(1);
 }
 
@@ -81,7 +81,7 @@ async function seedSupabase() {
       idx: found ? found.idx || 0 : nextIdx++,
       data: user,
     });
-    console.log(`  ✅ ${demo.username}: ${found ? 'reset' : 'created'} as ${demo.role}`);
+ console.log(` ${demo.username}: ${found ? 'reset' : 'created'} as ${demo.role}`);
   }
 
   if (toUpsert.length) {
@@ -115,7 +115,7 @@ async function seedFirestore() {
     if (found) Object.assign(found, next);
     else users.push(next);
     added += 1;
-    console.log(`  ✅ ${demo.username}: ${found ? 'reset' : 'created'} as ${demo.role}`);
+ console.log(` ${demo.username}: ${found ? 'reset' : 'created'} as ${demo.role}`);
   }
 
   store.write('@users', users);

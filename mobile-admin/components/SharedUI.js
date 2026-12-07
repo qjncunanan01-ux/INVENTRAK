@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, TextInput, StyleSheet } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 // -----------------------------------------------------------------------
 // Shared color palette
@@ -171,11 +172,7 @@ const cardStyles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 1,
+    boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.06)',
   },
 });
 
@@ -391,7 +388,7 @@ export function ChartPlaceholderCard({ title }) {
     <View style={chartStyles.card}>
       <Text style={chartStyles.title}>{title}</Text>
       <View style={chartStyles.emptyBox}>
-        <Text style={chartStyles.emptyIcon}>📊</Text>
+        <MaterialCommunityIcons name="chart-box-outline" size={20} color="#B7BF97" style={chartStyles.emptyIcon} />
         <Text style={chartStyles.emptyText}>No data yet</Text>
       </View>
     </View>
@@ -420,12 +417,12 @@ export function ScreenHeader() {
     <View style={headerStyles.header}>
       <View style={headerStyles.logoRow}>
         <View style={headerStyles.logoBadge}>
-          <Text style={headerStyles.logoEmoji}>🌿</Text>
+          <Text style={headerStyles.logoMark}>S</Text>
         </View>
         <Text style={headerStyles.logoText}>INVENTRAK</Text>
       </View>
       <TouchableOpacity style={headerStyles.profileButton} activeOpacity={0.7}>
-        <Text style={headerStyles.profileIcon}>👤</Text>
+        <MaterialCommunityIcons name="account-outline" size={18} color="#fff" />
       </TouchableOpacity>
     </View>
   );
@@ -456,14 +453,15 @@ export function BottomNav({ tabs, activeKey, onPress }) {
           activeOpacity={0.7}
           onPress={() => onPress(tab.key)}
         >
-          <Text
+          <MaterialCommunityIcons
+            name={tab.icon}
+            size={20}
+            color={activeKey === tab.key ? '#FFFFFF' : '#E4EBC7'}
             style={[
               navStyles.navIcon,
               activeKey === tab.key && navStyles.navIconActive,
             ]}
-          >
-            {tab.icon}
-          </Text>
+          />
           <Text
             style={[
               navStyles.navLabel,
@@ -490,11 +488,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     minHeight: 120,
     justifyContent: 'space-between',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
+    boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.08)',
   },
   statCardTitle: {
     fontSize: 11,
@@ -562,11 +556,7 @@ const chartStyles = StyleSheet.create({
     padding: 14,
     marginBottom: 16,
     minHeight: 130,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
+    boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.08)',
   },
   title: {
     fontSize: 13,
@@ -581,7 +571,6 @@ const chartStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyIcon: {
-    fontSize: 20,
     marginBottom: 4,
     opacity: 0.5,
   },
@@ -629,8 +618,10 @@ const headerStyles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 10,
   },
-  logoEmoji: {
-    fontSize: 16,
+  logoMark: {
+    color: COLORS.headerGreen,
+    fontSize: 18,
+    fontWeight: '800',
   },
   logoText: {
     color: '#fff',
@@ -646,9 +637,6 @@ const headerStyles = StyleSheet.create({
     borderColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  profileIcon: {
-    fontSize: 14,
   },
 });
 
@@ -682,7 +670,6 @@ const navStyles = StyleSheet.create({
     flex: 1,
   },
   navIcon: {
-    fontSize: 18,
     marginBottom: 2,
     opacity: 0.75,
   },

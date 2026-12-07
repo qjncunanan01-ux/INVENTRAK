@@ -87,7 +87,7 @@ export default function QrTagSheet({ open, onClose, locations = [], products = [
       <DialogActions>
         <Button onClick={onClose}>Close</Button>
         <Button variant="contained" color="secondary" onClick={() => printElement(printRef.current)} disabled={!hasTags}>
-          🖨 Print sheet
+          Print sheet
         </Button>
       </DialogActions>
     </Dialog>

@@ -33,6 +33,7 @@ const fake = makeFakeDb();
 fsStore._setDb(fake);
 
 const { start } = require('../server_npmfree');
+const { listenOn } = require('./listen');
 
 let server;
 let baseUrl;
@@ -43,7 +44,7 @@ const PASSWORD = 'Cloud$Pass1';
 // depends on another having run first) — the login test logs in as this user,
 // and the register test registers its OWN user to inspect a fresh row.
 before(async() => {
-  server = await start(0);
+  server = await listenOn(await start(0));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
   const res = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',

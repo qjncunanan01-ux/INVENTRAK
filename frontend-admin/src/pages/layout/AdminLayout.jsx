@@ -17,6 +17,7 @@ import LocationOnOutlined from '@mui/icons-material/LocationOnOutlined';
 import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
 import SecurityOutlined from '@mui/icons-material/SecurityOutlined';
+import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
@@ -102,7 +103,13 @@ export const NAV_SECTIONS = [
   },
   {
     label: 'Account',
-    items: [{ label: 'Security', path: '/security', Icon: SecurityOutlined, roles: ADMIN_TIER }],
+    items: [
+      // Accounts & Permissions: the account/role surface the role spec puts in
+      // management hands. An Admin may open it (the list is admin-tier) but the
+      // page disables every grant the backend would refuse.
+      { label: 'Accounts & Permissions', path: '/accounts', Icon: ManageAccountsOutlined, roles: ADMIN_TIER },
+      { label: 'Security', path: '/security', Icon: SecurityOutlined, roles: ADMIN_TIER },
+    ],
   },
 ];
 
@@ -120,7 +127,6 @@ let metaBuildCache = null;
 // mini-variant icon rail (labels hidden, tooltips on hover).
 function NavContent({ collapsed = false, onNavigate, uiBuild, apiBuild }) {
   const location = useLocation();
-  const theme = useTheme();
   const sectionIdsPrefix = useId();
   const role = getCurrentUser()?.role || 'admin';
   const navSectionsStorageKey = `${NAV_SECTIONS_STORAGE_KEY}.${role}`;
@@ -161,10 +167,6 @@ function NavContent({ collapsed = false, onNavigate, uiBuild, apiBuild }) {
       /* storage unavailable — non-fatal */
     }
   }, [collapsedSections, navSectionsStorageKey]);
-
-  // First-load stagger: one running index across ALL sections so the slide-in
-  // delay reads as a single top-down wave through the whole sidebar.
-  let rowIndex = 0;
 
   return (
     <>
@@ -278,26 +280,12 @@ function NavContent({ collapsed = false, onNavigate, uiBuild, apiBuild }) {
                 aria-current={sectionActive ? 'true' : undefined}
                 sx={{
                   display: 'block',
-                  textTransform: 'uppercase',
-                  letterSpacing: 1.2,
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  color: sectionActive ? colors.brandSecondary : '#fff',
-                  opacity: sectionActive ? 1 : 0.75,
-                  textShadow: sectionActive ? '0 0 14px rgba(168, 210, 43, 0.55)' : 'none',
-                  mb: 0.5,
+                  letterSpacing: 0.6,
+                  fontSize: '0.66rem',
+                  fontWeight: 600,
+                  color: sectionActive ? '#fff' : 'rgba(255,255,255,0.6)',
+                  mb: 1,
                   px: 0,
-                  '&::before': {
-                    content: '""',
-                    display: 'block',
-                    margin: '4px auto 8px',
-                    width: '60%',
-                    height: 2,
-                    borderRadius: 1,
-                    backgroundColor: sectionActive ? colors.brandSecondary : 'rgba(255,255,255,0.25)',
-                    boxShadow: sectionActive ? '0 0 8px rgba(168, 210, 43, 0.6)' : 'none',
-                    transition: theme.transitions.create(['background-color']),
-                  },
                 }}
               />
             ) : (
@@ -315,12 +303,11 @@ function NavContent({ collapsed = false, onNavigate, uiBuild, apiBuild }) {
                   minHeight: 32,
                   mb: 0.5,
                   px: 2,
-                  color: sectionActive ? colors.brandSecondary : 'rgba(255,255,255,0.82)',
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  letterSpacing: 1.2,
+                  color: sectionActive ? '#fff' : 'rgba(255,255,255,0.7)',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  letterSpacing: 0.3,
                   textAlign: 'left',
-                  textTransform: 'uppercase',
                   '& .MuiButton-endIcon': { ml: 1, mr: 0, opacity: 0.8 },
                   '&:hover': { backgroundColor: 'rgba(255,255,255,0.08)' },
                 }}
@@ -338,7 +325,6 @@ function NavContent({ collapsed = false, onNavigate, uiBuild, apiBuild }) {
               sx={{ display: sectionIsCollapsed ? 'none' : 'flex' }}
             >
               {section.items.map(({ label, path, Icon }) => {
-                const rowStagger = sectionIsCollapsed ? rowIndex : rowIndex++;
                 const active = location.pathname === path;
                 const button = (
                   <Button
@@ -348,11 +334,6 @@ function NavContent({ collapsed = false, onNavigate, uiBuild, apiBuild }) {
                     onClick={onNavigate}
                     startIcon={<Icon sx={{ fontSize: 20 }} />}
                     aria-label={collapsed ? label : undefined}
-                    // First-load polish: a gentle slide-in, staggered per row
-                    // (running counter so the list reads top-down). Global CSS
-                    // keyframes + prefers-reduced-motion guard in index.css.
-                    className="nav-row-enter"
-                    style={{ animationDelay: `${rowStagger * 28}ms` }}
                     sx={{
                       justifyContent: collapsed ? 'center' : 'flex-start',
                       minWidth: collapsed ? 44 : 0,

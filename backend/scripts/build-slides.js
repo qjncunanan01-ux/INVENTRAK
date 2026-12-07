@@ -541,7 +541,7 @@ function main(argv) {
 
   if (check) {
     if (!fs.existsSync(outFile)) {
-      console.error('✗ slides:check FAILED — docs/algorithms-deck.html does not exist.');
+ console.error(' slides:check FAILED — docs/algorithms-deck.html does not exist.');
       console.error('  Run `npm run slides` to generate it.');
       process.exit(1);
     }
@@ -555,20 +555,20 @@ function main(argv) {
       const b = html.split('\n');
       let i = 0;
       while (i < a.length && i < b.length && a[i] === b[i]) i++;
-      console.error('✗ slides:check FAILED — docs/algorithms-deck.html is stale.');
+ console.error(' slides:check FAILED — docs/algorithms-deck.html is stale.');
       console.error(`  ALGORITHMS.md changed; the deck differs from line ${i + 1} of the rebuild.`);
       if (a[i] !== undefined) console.error(`  committed: ${a[i].slice(0, 110)}`);
       if (b[i] !== undefined) console.error(`  rebuilt:   ${b[i].slice(0, 110)}`);
       console.error('  Run `npm run slides` and commit the result.');
       process.exit(1);
     }
-    console.log('✓ slides:check: the committed deck is a byte-identical rebuild from ALGORITHMS.md');
+ console.log(' slides:check: the committed deck is a byte-identical rebuild from ALGORITHMS.md');
     return;
   }
 
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, html);
-  console.log('✓ Built the defense deck from ALGORITHMS.md');
+ console.log(' Built the defense deck from ALGORITHMS.md');
   console.log(`  ${path.relative(process.cwd(), outFile)}`);
   console.log(
     `  ${doc.deck.slides.length} slides · ${doc.rehearsalRows.length} rehearsed algorithms · all ${doc.deck.covered} source elements placed`,
@@ -579,7 +579,7 @@ if (require.main === module) {
   try {
     main(process.argv.slice(2));
   } catch (err) {
-    console.error('✗ build-slides FAILED: ' + err.message);
+ console.error(' build-slides FAILED: ' + err.message);
     if (process.env.SLIDES_DEBUG) console.error(err.stack);
     process.exit(1);
   }

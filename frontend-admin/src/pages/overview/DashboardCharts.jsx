@@ -38,7 +38,7 @@ export function InventoryAnalyticsSection({ isExecutive, productValueData, locat
           <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt, borderRadius: 3 }}>
             <Typography variant="h6" mb={2} fontWeight={700}>Top Products by Stock Value</Typography>
             {!isExecutive ? (
-              <NoData msg="🔒 Executive Access Required (Owner / Super Admin Only)" />
+              <NoData msg="Executive Access Required (Owner / Super Admin Only)" />
             ) : productValueData.length > 0 ? (
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={productValueData} margin={{ bottom: 30 }}>
@@ -165,7 +165,7 @@ export function SalesOrdersSection({
           <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt, borderRadius: 3 }}>
             <Typography variant="h6" mb={2} fontWeight={700}>Monthly Sales Value</Typography>
             {!isExecutive ? (
-              <NoData msg="🔒 Executive Access Required (Owner / Super Admin Only)" />
+              <NoData msg="Executive Access Required (Owner / Super Admin Only)" />
             ) : monthlySalesChartData.length > 0 ? (
               <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={monthlySalesChartData}>
@@ -183,7 +183,7 @@ export function SalesOrdersSection({
           <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt, borderRadius: 3 }}>
             <Typography variant="h6" mb={2} fontWeight={700}>Order Status Summary</Typography>
             {isStaffRole ? (
-              <NoData msg="🔒 Admin / Executive Access Required" />
+              <NoData msg="Admin / Executive Access Required" />
             ) : orderStatusPieData.length > 0 ? (
               <ResponsiveContainer width="100%" height={260}>
                 <PieChart>

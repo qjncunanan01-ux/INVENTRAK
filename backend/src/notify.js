@@ -108,7 +108,7 @@ function htmlBody({ title, bodyText, code }) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#f8fafc;font-family:Arial,Helvetica,sans-serif">
 <div style="max-width:520px;margin:0 auto;padding:24px">
   <div style="background:#166534;border-radius:14px 14px 0 0;padding:22px;text-align:center">
-    <div style="color:#ffffff;font-size:20px;font-weight:800">🌾 Sylver's</div>
+    <div style="color:#ffffff;font-size:20px;font-weight:800">Sylver's</div>
     <div style="color:#bbf7d0;font-size:12px;margin-top:2px">Inventory &amp; Order Management</div>
   </div>
   <div style="background:#ffffff;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 14px 14px;padding:26px">

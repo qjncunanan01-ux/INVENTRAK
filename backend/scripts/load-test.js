@@ -224,13 +224,13 @@ async function main() {
   try {
     const health = await fetch('/api/health');
     const data = JSON.parse(health.body);
-    console.log(`  ✅ Backend alive — ${data.products} products, driver: ${data.driver}`);
+ console.log(` Backend alive — ${data.products} products, driver: ${data.driver}`);
     if (data.cache) {
-      console.log(`  📊 Cache: ${data.cache.size} entries, hit rate: ${data.cache.hitRate}`);
+ console.log(` Cache: ${data.cache.size} entries, hit rate: ${data.cache.hitRate}`);
     }
     console.log('');
   } catch (err) {
-    console.error(`  ❌ Cannot reach backend: ${err.message}`);
+ console.error(` Cannot reach backend: ${err.message}`);
     console.error('     Start the backend first: cd backend && npm start');
     process.exit(1);
   }
@@ -244,7 +244,7 @@ async function main() {
       } catch {}
     }
   }
-  console.log(`  ✅ Warmed up ${ENDPOINTS.length} endpoints × ${WARMUP} requests`);
+ console.log(` Warmed up ${ENDPOINTS.length} endpoints × ${WARMUP} requests`);
   console.log('');
 
   // Step 3: Benchmark each endpoint

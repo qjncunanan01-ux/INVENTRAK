@@ -291,7 +291,7 @@ jobs:
             echo "$HITS"
             exit 1
           fi
-          echo '✅ No hardcoded passwords found'
+          echo 'No hardcoded passwords found'
 
       # Audit only reads the lockfiles, so no install is needed.
       - name: Audit backend dependencies

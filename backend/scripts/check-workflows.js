@@ -283,7 +283,7 @@ let entries;
 try {
   entries = fs.readdirSync(workflowsDir, { withFileTypes: true });
 } catch {
-  console.error(`✗ workflow validation FAILED:\n   - ${rel(workflowsDir)} does not exist`);
+ console.error(` workflow validation FAILED:\n - ${rel(workflowsDir)} does not exist`);
   process.exit(1);
 }
 
@@ -300,7 +300,7 @@ const files = entries
 
 // Guard against a silent no-op: a bad path or extension filter must not pass.
 if (files.length === 0) {
-  console.error(`✗ workflow validation FAILED:\n   - no workflow files found in ${rel(workflowsDir)}`);
+ console.error(` workflow validation FAILED:\n - no workflow files found in ${rel(workflowsDir)}`);
   process.exit(1);
 }
 
@@ -338,11 +338,11 @@ for (const name of files) {
 }
 
 if (errors.length) {
-  console.error('✗ workflow validation FAILED:');
+ console.error(' workflow validation FAILED:');
   for (const e of errors) console.error(`   - ${e}`);
   process.exit(1);
 }
 console.log(
-  `✓ workflows: ${files.length} file(s) parse, every job has steps, ` +
+ ` workflows: ${files.length} file(s) parse, every job has steps, ` +
   `${counters.refs} \`npm run\` reference(s) resolve (${files.join(', ')})`,
 );

@@ -44,7 +44,7 @@ export default function VerifyEmailScreen({ route, navigation }) {
     try {
       await verifyEmail({ code: code.trim() });
       setSessionDetails({ email, verified: true });
-      Alert.alert('Verified 🎉', `Your account has been verified. Welcome to ${company.software}!`, [
+      Alert.alert('Verified', `Your account has been verified. Welcome to ${company.software}!`, [
         { text: 'Continue', onPress: () => navigation.goBack() },
       ]);
     } catch (err) {
@@ -83,7 +83,6 @@ export default function VerifyEmailScreen({ route, navigation }) {
       {/* Pinned outside the ScrollView so it never scrolls away. */}
       <BackButton navigation={navigation} label="Back" />
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.emoji}>📧</Text>
         <Text style={styles.title}>Verify Your Account</Text>
         <Text style={styles.subtitle}>
           We sent a 6-digit verification code to {'\n'}
@@ -94,7 +93,7 @@ export default function VerifyEmailScreen({ route, navigation }) {
         {deliveryFailed && (
           <View style={styles.warnBanner}>
             <Text style={styles.warnText}>
-              ⚠️ The code could not be delivered (no email/SMS provider is configured on the
+              The code could not be delivered (no email/SMS provider is configured on the
               server). Tap “Resend code” once it's fixed, or contact the store.
             </Text>
           </View>
@@ -102,7 +101,7 @@ export default function VerifyEmailScreen({ route, navigation }) {
         {smsFailed && (
           <View style={styles.warnBanner}>
             <Text style={styles.warnText}>
-              ⚠️ SMS delivery failed — check your mobile number. The code was sent by email instead.
+              SMS delivery failed — check your mobile number. The code was sent by email instead.
             </Text>
           </View>
         )}

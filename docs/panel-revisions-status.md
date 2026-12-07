@@ -99,12 +99,12 @@ they were not re-executed. They remain covered by `cd backend && npm run verify`
 | Lifecycle suite (both backends) | `node --test src/test/order-lifecycle.test.js` | **12/12 pass** |
 | Legacy-DB migration | `node --test src/test/migrations-lifecycle.test.js` | **3/3 pass** (pre-lifecycle table upgraded in place, rows preserved) |
 | Admin unit tests | `cd frontend-admin && npm test` | **293/293 pass** (incl. the new 6-test rejection/cancellation suite) |
-| Admin production build | `npm run build` | built ✓ |
+| Admin production build | `npm run build` | built |
 | CI e2e set | `npx playwright test e2e/admin-login.spec.js e2e/order-flow.spec.js` | **27/27 pass** |
 | Visual regression | `npx playwright test e2e/visual-regression.spec.js` | **16/16 pass** |
-| Customer app bundle | `cd mobile-client && npx expo export --platform android` | exported ✓ |
-| Staff app bundle | `cd staff-client && npx expo export --platform android` | exported ✓ |
-| App structure | `npm run structure:check` (both apps) | ✓ |
+| Customer app bundle | `cd mobile-client && npx expo export --platform android` | exported |
+| Staff app bundle | `cd staff-client && npx expo export --platform android` | exported |
+| App structure | `npm run structure:check` (both apps) | |
 
 One pre-existing test was repaired rather than worked around:
 `scheduled-backup.test.js` asserted that **zero** pushes land after

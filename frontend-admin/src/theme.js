@@ -124,7 +124,7 @@ export function createAppTheme() {
         styleOverrides: {
           root: {
             backgroundColor: colors.surface,
-            boxShadow: '0 20px 60px rgba(38, 51, 38, 0.08)',
+            boxShadow: '0 1px 2px rgba(38, 51, 38, 0.06)',
             border: `1px solid ${colors.border}`,
           },
         },

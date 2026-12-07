@@ -17,6 +17,7 @@ const { isHashed, verifyPassword, hashPassword } = require('../auth/password-has
 const { migrateSqliteUsers, migrateFirestoreUsers } = require('../hash-passwords');
 const { makeFakeDb } = require('./fake-firestore');
 const { db } = require('../db');
+const { listenOn } = require('./listen');
 
 // Temp SQLite with one legacy plaintext user and one already-hashed user.
 db.prepare('INSERT INTO users (username, password, role, email) VALUES (?, ?, ?, ?)').run(
@@ -71,7 +72,7 @@ test('SQLite login upgrades a legacy plaintext user in place', async() => {
   );
 
   const { app } = require('../app');
-  const srv = app.listen(0);
+  const srv = await listenOn(app.listen(0));
   const base = `http://127.0.0.1:${srv.address().port}`;
   try {
     const res = await fetch(`${base}/api/auth/login`, {
@@ -134,7 +135,7 @@ test('npm-free server upgrades a legacy plaintext user on login (Firestore mode)
 
   process.env.DB_DRIVER = 'firestore';
   const { start } = require('../server_npmfree');
-  const srv = await start(0);
+  const srv = await listenOn(await start(0));
   const base = `http://127.0.0.1:${srv.address().port}`;
   try {
     const res = await fetch(`${base}/api/auth/login`, {

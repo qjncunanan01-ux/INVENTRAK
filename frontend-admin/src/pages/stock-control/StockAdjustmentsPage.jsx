@@ -197,8 +197,8 @@ export default function StockAdjustmentsPage({ onLogout }) {
                         <Chip size="small" label="Awaiting owner" />
                       ) : (
                         <Box sx={{ display: 'flex', gap: 1 }}>
-                          <Button size="small" variant="contained" color="success" onClick={() => decide(r.id, 'approve')}>✓ Approve</Button>
-                          <Button size="small" variant="outlined" color="error" onClick={() => decide(r.id, 'reject')}>✕ Reject</Button>
+                          <Button size="small" variant="contained" color="success" onClick={() => decide(r.id, 'approve')}>Approve</Button>
+                          <Button size="small" variant="outlined" color="error" onClick={() => decide(r.id, 'reject')}>Reject</Button>
                         </Box>
                       )
                     ) : '-'}

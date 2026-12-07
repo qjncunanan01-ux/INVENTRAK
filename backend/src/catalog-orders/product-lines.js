@@ -35,8 +35,13 @@ function normalizeLine(entry, index) {
     const qty = Math.max(1, Math.floor(Number(entry.qty ?? entry.quantity) || 1));
     const unitPrice = Number(entry.price) > 0 ? Number(entry.price) : null;
     const originalPrice = Number(entry.original_price) > 0 ? Number(entry.original_price) : null;
+    // `product_id` is the name the sale endpoint and older checkout clients
+    // use for the same thing. Ignoring it stored a line with no catalog link,
+    // which fulfillment could never match — the order then failed every later
+    // status change. Accept both spellings.
+    const rawId = entry.id ?? entry.product_id;
     return {
-      id: entry.id !== undefined && entry.id !== null ? Number(entry.id) : null,
+      id: rawId !== undefined && rawId !== null ? Number(rawId) : null,
       name,
       qty,
       unit_price: unitPrice,

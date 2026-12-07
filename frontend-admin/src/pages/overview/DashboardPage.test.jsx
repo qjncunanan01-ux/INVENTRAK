@@ -237,7 +237,7 @@ describe('DashboardPage data wiring', () => {
     await waitFor(() => {
       expect(screen.getByText('Sales This Month')).toBeInTheDocument();
       // Both peso KPI cards show the mask, never the amount.
-      expect(screen.getAllByText(/🔒/i).length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByText(/Executive Only/i).length).toBeGreaterThanOrEqual(2);
     }, { timeout: 4000 });
     expect(screen.queryByText('P12,340')).not.toBeInTheDocument();
     // The revenue-bearing charts are replaced by an explicit placeholder.

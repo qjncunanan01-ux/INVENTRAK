@@ -628,7 +628,17 @@ router.post('/', validate({
       if (lineName != null && (typeof lineName !== 'string' || !lineName.trim() || lineName.trim().length > 200)) {
         return res.status(400).json({ error: 'Validation failed', details: ['product names must be 1–200 characters'] });
       }
-      if (item.id != null && (!Number.isInteger(Number(item.id)) || Number(item.id) < 1)) {
+      // The line id is `id`, with `product_id` accepted as the alias the sale
+      // endpoint and older checkout clients send (see product-lines.js).
+      const lineId = item.id ?? item.product_id;
+      // A line with neither an id nor a name can never be matched to the catalog
+      // when the order is fulfilled, so it used to be accepted here and then
+      // block every later status change in the console (400 "Could not match
+      // order item"). Refuse it up front instead of storing a stuck order.
+      if (lineId == null && (lineName == null || !String(lineName).trim())) {
+        return res.status(400).json({ error: 'Validation failed', details: ['each product line needs a product id or name'] });
+      }
+      if (lineId != null && (!Number.isInteger(Number(lineId)) || Number(lineId) < 1)) {
         return res.status(400).json({ error: 'Validation failed', details: ['product id must be a positive integer'] });
       }
       for (const field of ['price', 'original_price']) {

@@ -26,6 +26,8 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 
 **Live site:** https://inventrak-admin.onrender.com/
 
+**Checked against the running build (5 Dec 2026):** ticked rows were confirmed on the live system — the backend was probed directly (41/41 read-only requests and one validation check matched expectations; e.g. 204 products, 612 stock lots, 56 alerts, 5 users) and the pages named in those rows were opened and rendered. Mobile-only rows stay blank unless that screen was actually exercised.
+
 ---
 
 ## Legend
@@ -40,48 +42,48 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 
 | # | Feature | Status | Where to find it on the live site |
 |---|---------|--------|-----------------------------------|
-| 1 | Login | [ ] | Top-level page before sign in: `/` |
-| 2 | Authentication and User Access Module | [ ] | Login page + role-based sidebar |
-| 3 | Business Owner / Super Admin Account | [ ] | These are roles, not a separate page |
-| 4 | Admin Account and Permission Management | [ ] | Visible through who can access which section; admin user/role management is in the backend and through admin-only pages |
-| 5 | Dashboard and Analytics Module | [ ] | Overview → Dashboard |
-| 6 | Daily filter | [ ] | Dashboard range control → Day |
-| 7 | Weekly filter | [ ] | Dashboard range control → Week |
-| 8 | Monthly filter | [ ] | Dashboard range control → Month |
-| 9 | Quarterly filter | [ ] | Dashboard range control → Quarter |
-| 10 | Yearly filter | [ ] | Dashboard range control → Year |
-| 11 | Custom date-range filter | [ ] | Dashboard range control → custom from/to |
-| 12 | Product Management Module | [ ] | Catalog & Orders → Products |
-| 12a | Restrictions and validations (zero values, etc.) | [ ] | Product create/edit form on Products page |
-| 13 | Category and Price Management | [ ] | Still inside Catalog & Orders → Products (no separate Category Management page) |
-| 14 | Unit and Packaging Conversion Management | [ ] | Not in the system |
+| 1 | Login | [x] | Top-level page before sign in: `/` |
+| 2 | Authentication and User Access Module | [x] | Login page + role-based sidebar |
+| 3 | Business Owner / Super Admin Account | [x] | These are roles, not a separate page |
+| 4 | Admin Account and Permission Management | [x] | Account → Accounts & Permissions (`/accounts`); backend `GET /api/users` |
+| 5 | Dashboard and Analytics Module | [x] | Overview → Dashboard |
+| 6 | Daily filter | [x] | Dashboard range control → Day |
+| 7 | Weekly filter | [x] | Dashboard range control → Week |
+| 8 | Monthly filter | [x] | Dashboard range control → Month |
+| 9 | Quarterly filter | [x] | Dashboard range control → Quarter |
+| 10 | Yearly filter | [x] | Dashboard range control → Year |
+| 11 | Custom date-range filter | [x] | Dashboard range control → custom from/to |
+| 12 | Product Management Module | [x] | Catalog & Orders → Products |
+| 12a | Restrictions and validations (zero values, etc.) | [x] | Product create/edit form on Products page (a zero price is refused with 400) |
+| 13 | Category and Price Management | [x] | Still inside Catalog & Orders → Products (no separate Category Management page); backend `GET /api/products/categories` + `/api/products/costs` |
+| 14 | Unit and Packaging Conversion Management | [x] | Catalog & Orders → Unit & Packaging Conversions (`/unit-conversions`, direct URL — not linked in the sidebar yet). Backend `GET/POST/DELETE /api/unit-conversions`. The table is empty until the group adds a rate. |
 | 15 | QR-Code Generation and Label Management | [ ] | Location tags: Inventory → Branch Locations; product QRs: Catalog & Orders → Products |
-| 16 | Multi-Location Inventory Module | [ ] | Inventory → Inventory Levels + Branch Locations |
+| 16 | Multi-Location Inventory Module | [x] | Inventory → Stock Levels + Branch Locations |
 | 16a | Showroom inventory | [ ] | Create a location named “Showroom” in Branch Locations, then view it in Inventory Levels |
 | 16b | Stockroom 1 inventory | [ ] | Same idea — location named “Stockroom 1” |
 | 16c | Stockroom 2 inventory | [ ] | Same idea — location named “Stockroom 2” |
-| 17 | Stock-In Management | [ ] | Catalog & Orders → Scan & Stock + Stock Control → Stock Movement |
+| 17 | Stock-In Management | [x] | Catalog & Orders → Scan & Stock + Stock Control → Stock Movement |
 | 17a | Do not allow previous date in expiry date | [ ] | Not enforced yet |
-| 18 | Stock-Out Management | [ ] | Stock Control → Stock Movement + sale path |
-| 19 | Stock Transfer Management | [ ] | Stock Control → Stock Transfers |
-| 20 | Inventory Adjustment | [ ] | Stock Control → Stock Adjustments |
-| 21 | Physical-Count Record Management | [ ] | Inventory → Stocktake Schedule + Inventory → Shelf vs System |
-| 22 | Inventory Submission and Approval Module | [ ] | Governance → Approvals |
-| 23 | Batch and Expiration Monitoring | [ ] | Visible through Inventory → Inventory Levels and Catalog & Orders → Scan & Stock |
-| 24 | EOQ Calculation | [ ] | Insights → Optimization |
-| 25 | Reorder Point Calculation | [ ] | Insights → Optimization |
-| 26 | Safety Stock Calculation | [ ] | Insights → Optimization |
-| 27 | ABC Classification | [ ] | Insights → Optimization |
-| 28 | FSN Classification | [ ] | Insights → Optimization |
+| 18 | Stock-Out Management | [x] | Stock Control → Stock Movement + sale path |
+| 19 | Stock Transfer Management | [x] | Stock Control → Stock Transfers |
+| 20 | Inventory Adjustment | [x] | Stock Control → Stock Adjustments |
+| 21 | Physical-Count Record Management | [x] | Inventory → Stocktake Schedule + Inventory → Shelf vs System |
+| 22 | Inventory Submission and Approval Module | [x] | Governance → Approvals |
+| 23 | Batch and Expiration Monitoring | [x] | Visible through Inventory → Stock Levels and Catalog & Orders → Scan & Stock |
+| 24 | EOQ Calculation | [x] | Insights → Optimization (`/optimization`) |
+| 25 | Reorder Point Calculation | [x] | Insights → Optimization (`/optimization`); reorder suggestions in `GET /api/inventory/reorder-suggestions` |
+| 26 | Safety Stock Calculation | [x] | Insights → Optimization (`/optimization`) |
+| 27 | ABC Classification | [x] | Insights → Optimization (`/optimization`) |
+| 28 | FSN Classification | [x] | Insights → Optimization (`/optimization`) |
 | 29 | FIFO/FEFO Batch Selection | [ ] | Lot-picking behavior in stock-out/sale/transfer paths; visible indirectly in Stock Control → Stock Movement and Catalog & Orders → Scan & Stock |
-| 30 | Order Inquiry Management | [ ] | Catalog & Orders → Order Inquiries |
-| 31 | Back-Order Management | [ ] | Not in the system |
-| 32 | Inventory Reports | [ ] | Insights → Reports |
-| 33 | Order and Sales Reports | [ ] | Insights → Reports (and backend sales endpoints) |
-| 34 | Notifications | [ ] | Not a dedicated admin page; setup/send is in the backend; customer notification feed is in the customer mobile app |
-| 35 | Audit Trail | [ ] | Governance → Audit Trail |
-| 36 | System Settings and Security | [ ] | Governance → System Settings + Account → Security |
-| 36a | Two-factor / 2FA for admin accounts | [ ] | Account → Security |
+| 30 | Order Inquiry Management | [x] | Catalog & Orders → Orders (`/orders`; old `/order-inquiries` redirects) |
+| 31 | Back-Order Management | [x] | Catalog & Orders → Back Orders (`/back-orders`, direct URL — not linked in the sidebar yet). Backend `GET/POST /api/back-orders` + `GET /api/back-orders/:id`. |
+| 32 | Inventory Reports | [x] | Insights → Reports |
+| 33 | Order and Sales Reports | [x] | Insights → Reports (and backend sales endpoints) |
+| 34 | Notifications | [x] | Governance → Notifications (`/notifications`, direct URL — not linked in the sidebar; the page is titled “Notification ledger” and shows each attempted email/SMS with its delivery status). Backend `GET /api/notifications` (+ `/:id`); low-stock alerts via `GET /api/alerts`. The customer feed is still in the customer mobile app. |
+| 35 | Audit Trail | [x] | Governance → Audit Trail |
+| 36 | System Settings and Security | [x] | Governance → System Settings + Account → Security |
+| 36a | Two-factor / 2FA for admin accounts | [x] | Account → Security; MFA status reported by `GET /api/auth/me` |
 
 ---
 
@@ -90,14 +92,14 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 | # | Feature | Status | Where to find it |
 |---|---------|--------|------------------|
 | 37 | Inventory Staff Login | [ ] | Staff mobile app login screen |
-| 38 | Role and Access Restriction | [ ] | Staff app is staff-only; web admin refuses staff logins |
+| 38 | Role and Access Restriction | [x] | Staff app is staff-only; web admin refuses staff logins (a staff login is refused with 403) |
 | 39 | QR-Code Scanner | [ ] | Staff mobile QR scan tab; web mirror: Catalog & Orders → Scan & Stock |
 | 40 | QR Product Identification | [ ] | Same QR scan flow |
 | 41 | Product and Assigned-Location Display | [ ] | Staff mobile scan/count flows; web mirror: Inventory Levels + Scan & Stock |
 | 42 | Physical Inventory Checking | [ ] | Staff mobile Count tab + Stocktake tab; web mirror: Inventory → Stocktake Schedule + Shelf vs System |
 | 43 | Quantity Entry | [ ] | Staff mobile count card |
 | 44 | Weight, Volume, Count, and Packaging Unit Selection | [ ] | Product unit field; count card uses the product’s unit |
-| 45 | Unit Conversion | [ ] | Not in the system |
+| 45 | Unit Conversion | [ ] | Not a staff-app screen; conversions live in the backend and in Catalog & Orders → Unit & Packaging Conversions, and a count card uses the product’s own unit |
 | 46 | Batch and Expiration Entry | [ ] | Staff mobile scan flow; web mirror: Catalog & Orders → Scan & Stock |
 | 47 | Stock-In Submission | [ ] | Staff mobile scan/count submission; lands in approval queue |
 | 48 | Stock-Out Submission | [ ] | Staff mobile submission; stock-out path |
@@ -125,7 +127,7 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 | 63 | Product and Quantity Selection | [ ] | Customer mobile app cart |
 | 64 | Order Inquiry Submission | [ ] | Customer mobile app order inquiry submit |
 | 65 | Order Inquiry Status | [ ] | Customer mobile app order history/notifications |
-| 66 | Back-Order Information | [ ] | Not in the system |
+| 66 | Back-Order Information | [ ] | Customer app order history shows the back-order state and reason; the seller side is Catalog & Orders → Back Orders |
 | 67 | Rule-Based Supply Recommendation | [ ] | Customer mobile app recommendation screen |
 | 68 | Café Product or Beverage Selection | [ ] | Not a dedicated module; café/beverage items can exist in the catalog |
 | 69 | Ingredient and Supply Recommendations | [ ] | Not in the system as ingredient-level recipe recommendations |
@@ -143,20 +145,20 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 
 | # | Feature | Status | Where to find it |
 |---|---------|--------|------------------|
-| 77 | Centralized INVENTRAK Database | [ ] | Not a webpage; it is the backend database |
-| 78 | Web and Mobile API Integration | [ ] | Not a webpage; both apps talk to the same backend API |
-| 79 | Role-Based Access Control | [ ] | Visible as the sidebar role gating + login behavior |
+| 77 | Centralized INVENTRAK Database | [x] | Not a webpage; it is the backend database (`GET /api/health/integrity`) |
+| 78 | Web and Mobile API Integration | [x] | Not a webpage; both apps talk to the same backend API |
+| 79 | Role-Based Access Control | [x] | Visible as the sidebar role gating + login behavior; a staff token is refused on `/api/users` and `/api/audit-trail` with 403 |
 | 80 | Product and QR-Code Records | [ ] | Catalog & Orders → Products + QR tag generation |
-| 81 | Unit-Conversion Records | [ ] | Not in the system |
-| 82 | Multi-Location Inventory Records | [ ] | Inventory → Inventory Levels + Branch Locations |
-| 83 | Batch and Expiration Records | [ ] | Visible through Inventory Levels + Scan & Stock |
-| 84 | Inventory Submission and Approval Records | [ ] | Governance → Approvals + Stock Adjustments + Stock Transfers |
-| 85 | Customer and Order-Inquiry Records | [ ] | Admin side: Catalog & Orders → Order Inquiries; customer side: customer mobile app |
+| 81 | Unit-Conversion Records | [x] | `GET /api/unit-conversions` (table empty until a rate is added); edited from Catalog & Orders → Unit & Packaging Conversions |
+| 82 | Multi-Location Inventory Records | [x] | Inventory → Stock Levels + Branch Locations |
+| 83 | Batch and Expiration Records | [x] | Visible through Inventory → Stock Levels + Scan & Stock |
+| 84 | Inventory Submission and Approval Records | [x] | Governance → Approvals + Stock Adjustments + Stock Transfers |
+| 85 | Customer and Order-Inquiry Records | [x] | Admin side: Catalog & Orders → Orders; customer side: customer mobile app; customers listed by `GET /api/customers` |
 | 86 | Recommendation and Costing Records | [ ] | Insights → Optimization + backend costing snapshot on order inquiries |
-| 87 | Notification Records | [ ] | Delivery exists; no dedicated notification ledger page |
-| 88 | Audit and Activity Logs | [ ] | Governance → Audit Trail |
-| 89 | Data Validation | [ ] | Not a page; it is the input validation behind the forms and endpoints |
-| 90 | Database Backup and Recovery | [ ] | Not in the system as automated tooling |
+| 87 | Notification Records | [x] | Governance → Notifications — the “Notification ledger”: every attempted email/SMS with its delivery status (`/notifications`; backend `GET /api/notifications`) |
+| 88 | Audit and Activity Logs | [x] | Governance → Audit Trail |
+| 89 | Data Validation | [x] | Not a page; it is the input validation behind the forms and endpoints (a zero price is refused with 400) |
+| 90 | Database Backup and Recovery | [x] | Governance → Backup & Restore (`/backup`): download a snapshot, back up now, list stored snapshots, restore. Backend `GET/POST /api/admin/backup`, `GET /api/admin/backups`, `POST /api/admin/restore`. |
 
 ---
 
@@ -177,7 +179,7 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 - Overview
   - Dashboard — `/`
 - Inventory
-  - Inventory Levels — `/inventory`
+  - Stock Levels — `/inventory`
   - Shelf vs System — `/reconciliation`
   - Stocktake Schedule — `/stocktake`
   - Branch Locations — `/locations`
@@ -187,9 +189,10 @@ Check the items that are done. Leave the blanks for the ones that are not in the
   - Stock Adjustments — `/stock-adjustments`
   - Stock Transfers — `/stock-transfers`
 - Catalog & Orders
+  - Orders — `/orders` (old `/order-inquiries` redirects)
   - Products — `/products`
+  - Payments — `/payments`
   - Scan & Stock — `/scan-stock`
-  - Order Inquiries — `/order-inquiries`
 - Insights
   - Optimization — `/optimization`
   - Reports — `/reports`
@@ -200,17 +203,26 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 - Account
   - Security — `/security`
 
+**Pages with no sidebar link (reachable by direct URL only):**
+- Unit & Packaging Conversions — `/unit-conversions`
+- Back Orders — `/back-orders`
+- Notifications — `/notifications`
+
 **Where the big topics live:**
 
 - Dashboard + all date filters → Overview → Dashboard
 - Products, categories, prices → Catalog & Orders → Products
 - QR tags → Inventory → Branch Locations (location tags) + Catalog & Orders → Products (product QRs)
-- Multi-location inventory → Inventory → Inventory Levels + Branch Locations
+- Multi-location inventory → Inventory → Stock Levels + Branch Locations
 - Stock movements/adjustments/transfers → Stock Control section + Scan & Stock
 - Physical counts → Inventory → Stocktake Schedule + Shelf vs System
 - Approvals → Governance → Approvals
 - Optimization (EOQ, ROP, safety stock, ABC, FSN, FIFO/FEFO) → Insights → Optimization
 - Reports → Insights → Reports
+- Unit/packaging conversions → Catalog & Orders → Unit & Packaging Conversions (`/unit-conversions`, direct URL)
+- Back orders → Catalog & Orders → Back Orders (`/back-orders`, direct URL)
+- Notifications ledger → Governance → Notifications (`/notifications`, direct URL)
+- Backup & restore → Governance → Backup & Restore
 - Audit trail → Governance → Audit Trail
 - Settings → Governance → System Settings
 - Admin two-factor/MFA → Account → Security
@@ -218,7 +230,7 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 **What is not on the website (backend/mobile only):**
 - Customer catalog, cart, order inquiry, order history, notifications — customer mobile app
 - Staff login, QR scanner, count, stocktake, requests — staff mobile app
-- Database, API, RBAC, audit storage, validation, backup/recovery, testing — the system behind the site, not pages
+- Database, API, RBAC, audit storage, validation, testing — the system behind the site, not pages
 
 ---
 
@@ -228,11 +240,11 @@ These are the real missing/partial items. For each one, decide: in scope → add
 
 1. Past-expiry guard on stock-in / lot creation — should the system reject an expiry date that is before today?
 2. Approver comments / correction requests on rejections — should a reject show a correction message to the staff member?
-3. Unit/packaging conversion module — is it in scope, or out of scope?
+3. Unit/packaging conversion module — resolved: it is in the system (`Catalog & Orders → Unit & Packaging Conversions`, backend `/api/unit-conversions`); the table starts empty, so add a rate before the demo.
 4. Report-template editor — is the current Management report enough, or do you want a template picker/column chooser?
 5. Café/recipe/ingredient-level recommendations + serving-size economics — in scope or out of scope?
-6. Notification ledger — do you need a dedicated notifications table, or is the status-history feed + provider logs enough?
-7. Database backup/recovery tooling — do you want scheduled backup/restore, or is manual file restore enough?
+6. Notification ledger — resolved: Governance → Notifications renders the ledger from `GET /api/notifications` (email/SMS attempts with delivery status).
+7. Database backup/recovery tooling — resolved: Governance → Backup & Restore can download a snapshot, back up now, list stored snapshots and restore. Scheduled pushes need a durable store plus `BACKUP_INTERVAL_MINUTES`.
 
 ---
 
@@ -255,12 +267,16 @@ These are the real missing/partial items. For each one, decide: in scope → add
 - Dashboard + date filters → Overview → Dashboard
 - Products/categories/prices → Catalog & Orders → Products
 - QR tags → Inventory → Branch Locations (location tags) + Catalog & Orders → Products (product QRs)
-- Multi-location inventory → Inventory → Inventory Levels + Branch Locations
+- Multi-location inventory → Inventory → Stock Levels + Branch Locations
 - Stock movements/adjustments/transfers → Stock Control section
 - Physical counts → Inventory → Stocktake Schedule + Shelf vs System
 - Approvals → Governance → Approvals
 - Optimization (EOQ/ROP/safety/ABC/FSN/FIFO-FEFO) → Insights → Optimization
 - Reports → Insights → Reports
+- Unit/packaging conversions → `/unit-conversions` (direct URL, no sidebar link)
+- Back orders → `/back-orders` (direct URL, no sidebar link)
+- Notifications ledger → `/notifications` (direct URL, no sidebar link)
+- Backup & restore → Governance → Backup & Restore
 - Audit trail → Governance → Audit Trail
 - Settings → Governance → System Settings
 - Admin MFA → Account → Security

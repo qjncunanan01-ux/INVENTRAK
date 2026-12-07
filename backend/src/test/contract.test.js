@@ -174,23 +174,6 @@ test('contract: product CRUD lifecycle', async() => {
   });
   assert.strictEqual(shapeOf(sPut.json), shapeOf(nPut.json), 'update product shapes');
 
-  // A partial PUT (no price/status) must null those columns identically.
-  const sPut2 = await call(sqlite.url, `/api/products/${s.json.id}`, {
-    method: 'PUT',
-    token: sqlite.token.admin,
-    body: { name: 'Contract Widget v3' },
-  });
-  const nPut2 = await call(npmfree.url, `/api/products/${n.json.id}`, {
-    method: 'PUT',
-    token: npmfree.token.admin,
-    body: { name: 'Contract Widget v3' },
-  });
-  assert.strictEqual(shapeOf(sPut2.json), shapeOf(nPut2.json), 'partial update shapes');
-  const sGet2 = await call(sqlite.url, `/api/products/${s.json.id}`);
-  const nGet2 = await call(npmfree.url, `/api/products/${n.json.id}`);
-  assert.strictEqual(sGet2.status, nGet2.status, 'fetch partial-updated product status');
-  assert.strictEqual(shapeOf(sGet2.json), shapeOf(nGet2.json), 'fetch partial-updated product shapes');
-
   const sDel = await call(sqlite.url, `/api/products/${s.json.id}`, { method: 'DELETE', token: sqlite.token.admin });
   const nDel = await call(npmfree.url, `/api/products/${n.json.id}`, { method: 'DELETE', token: npmfree.token.admin });
   assert.strictEqual(shapeOf(sDel.json), shapeOf(nDel.json), 'delete product shapes');
@@ -301,6 +284,26 @@ test('contract: bulk price update matches by name and id identically on both bac
 });
 
 // ===== Inventory & Locations =====
+
+test('contract: PUT /api/products/:id enforces ProductInput on both backends', async() => {
+  // The update is a documented full replace, so a body missing its required
+  // fields used to null every column and still answer 200 — the product then
+  // vanished from the catalog. Both backends must refuse it the same way.
+  const before = await call(sqlite.url, '/api/products/2');
+  const empty = await both('PUT /api/products (empty body)', '/api/products/2', {
+    method: 'PUT',
+    auth: 'admin',
+    body: {},
+  });
+  assert.strictEqual(empty.a.status, 400, 'refused, not applied');
+  await both('PUT /api/products (name only)', '/api/products/2', {
+    method: 'PUT',
+    auth: 'admin',
+    body: { name: 'Guard Widget' },
+  });
+  const after = await call(sqlite.url, '/api/products/2');
+  assert.deepStrictEqual(after.json, before.json, 'a refused update must not modify the product');
+});
 
 test('contract: inventory list + low-stock + location filter', async() => {
   await both('GET /api/inventory', '/api/inventory');

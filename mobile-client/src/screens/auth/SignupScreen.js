@@ -172,7 +172,7 @@ export default function SignupScreen({ navigation }) {
           <View style={styles.checklist}>
             {checks.map(([label, ok]) => (
               <Text key={label} style={[styles.checkItem, ok ? styles.checkOk : styles.checkBad]}>
-                {ok ? '✓' : '○'} {label}
+                {ok ? 'Done' : 'To do'} · {label}
               </Text>
             ))}
           </View>
@@ -196,7 +196,7 @@ export default function SignupScreen({ navigation }) {
           disabled={loading}
         >
           <View style={[styles.checkbox, consent && styles.checkboxOn]}>
-            {consent ? <Text style={styles.checkboxMark}>✓</Text> : null}
+            {consent ? <Text style={styles.checkboxMark}>x</Text> : null}
           </View>
           <View style={styles.consentTextWrap}>
             <Text style={styles.consentTitle}>Data Privacy Act (RA 10173) Consent</Text>

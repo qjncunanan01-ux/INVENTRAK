@@ -87,7 +87,7 @@ export default function SearchScreen({ navigation }) {
             />
             {query ? (
               <TouchableOpacity onPress={() => setQuery('')} style={styles.clearButton} accessibilityRole="button" accessibilityLabel="Clear search">
-                <Text style={styles.clearText}>✕</Text>
+                <Text style={styles.clearText}>Clear</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -198,15 +198,11 @@ const createStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.brandPrimary,
     borderRadius: 24,
-    elevation: 3,
     height: 48,
     justifyContent: 'center',
     position: 'absolute',
     right: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
+    boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.2)',
     top: 4,
     width: 48,
   },

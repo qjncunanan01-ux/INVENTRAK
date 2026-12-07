@@ -1,11 +1,9 @@
-import { Alert, Box, Button, Container, InputAdornment, IconButton, Paper, Snackbar, TextField, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, InputAdornment, IconButton, Paper, Snackbar, TextField, Typography } from '@mui/material';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
-import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL, mfaVerify, setToken } from '../../api';
-import ShaderGradientBg from '../../components/ShaderGradientBg';
 import { ADMIN_TIER, roleMeta } from '../../roles';
 import { brandSidebar, colors, company } from '../../theme';
 import usePageTitle from '../../hooks/usePageTitle';
@@ -28,16 +26,6 @@ function homeForRole() {
 }
 
 export default function LoginPage({ onLogin }) {
-  // The card's entrance is a 600ms opacity + transform fade. `MotionConfig
-  // reducedMotion="user"` in App.jsx skips the transform half but framer-motion
-  // deliberately keeps opacity animations, so with the preference set the card
-  // still painted at a different opacity on every frame — and a screenshot of
-  // it could land mid-fade. Measured: a baseline captured during the fade read
-  // ~5/255 darker than the settled card across the whole login page. Skipping
-  // the entrance entirely is what the preference asks for anyway. Read through
-  // MUI like AnimatedCounter and ShaderGradientBg do, so all three components
-  // agree on what `prefers-reduced-motion` means.
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   usePageTitle('/');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -184,118 +172,171 @@ export default function LoginPage({ onLogin }) {
 
   return (
     <>
-      <ShaderGradientBg />
-      <Container
-        maxWidth="sm"
+      <Box
         sx={{
           minHeight: '100vh',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          py: 8,
-          position: 'relative',
-          zIndex: 1,
+          backgroundColor: colors.background,
+          px: { xs: 2, sm: 3 },
+          py: { xs: 4, md: 6 },
         }}
       >
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 30, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.6, ease: 'easeOut' }}
-          style={{ width: '100%' }}
+        <Paper
+          elevation={0}
+          sx={{
+            width: '100%',
+            maxWidth: 880,
+            overflow: 'hidden',
+            borderRadius: 3,
+            border: `1px solid ${colors.border}`,
+            boxShadow: '0 1px 2px rgba(38, 51, 38, 0.05)',
+            display: 'grid',
+            gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 5fr) minmax(0, 7fr)' },
+          }}
         >
-          <Paper sx={{ width: '100%', p: { xs: 3, md: 5 }, borderRadius: 4, boxShadow: '0 30px 90px rgba(0, 0, 0, 0.3)', backdropFilter: 'blur(10px)', backgroundColor: colors.surface }}>
-            {/* OFFICIAL SYLVER IDENTITY. The company logo and the Sylver's
-                product name are both shown on the sign-in card.
-                The supplied artwork is opaque white, so it is placed on the
-                white card as-is — never recoloured, cropped or stretched. */}
-            <Box sx={{ mb: 2.5, textAlign: 'center' }}>
+          {/* Brand panel: the same dark green as the sidebar, so white type
+              stays readable. The supplied artwork is opaque white, so the mark
+              sits on a white chip — never recoloured or cropped. */}
+          <Box
+            sx={{
+              p: { xs: 3, md: 4 },
+              backgroundColor: brandSidebar,
+              color: '#fff',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2.5,
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box
-                component="img"
-                src={company.logo}
-                alt={`${company.name} logo`}
-                sx={{ display: 'block', width: { xs: 136, md: 156 }, height: 'auto', mx: 'auto' }}
-              />
-              <Typography
-                variant="caption"
-                component="p"
-                sx={{ mt: 0.5, mb: 0, fontWeight: 700, letterSpacing: 1.3, color: colors.brandSecondaryDark }}
+                sx={{
+                  width: 44,
+                  height: 44,
+                  p: 0.5,
+                  borderRadius: 2,
+                  backgroundColor: '#fff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
               >
-                {company.tagline}
-              </Typography>
+                <Box
+                  component="img"
+                  src={company.symbol}
+                  alt={`${company.name} logo`}
+                  sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                />
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+                  {company.name}
+                </Typography>
+                <Typography variant="caption" sx={{ opacity: 0.8, letterSpacing: 0.3 }}>
+                  {company.tagline}
+                </Typography>
+              </Box>
             </Box>
 
-            <Box sx={{ mb: 3, p: 3, borderRadius: 3, backgroundColor: brandSidebar, color: '#fff' }}>
-              <Typography variant="h5" component="div" gutterBottom>
+            <Box>
+              <Typography variant="h5" component="h1" sx={{ fontWeight: 700, mb: 1 }}>
                 {company.software} Admin
               </Typography>
-              <Typography variant="body2" sx={{ opacity: 0.9 }}>
-            Secure inventory controls and analytics.
+              <Typography variant="body2" sx={{ opacity: 0.86 }}>
+                Secure inventory controls and analytics.
               </Typography>
             </Box>
 
-            <Typography variant="subtitle1" sx={{ mb: 2, color: colors.textSecondary }}>
-          Sign in with your admin credentials to manage products, inventory, and orders.
-          Roles: Owner, Super Admin, Admin — Inventory Staff sign in from the mobile app instead.
+            <Box component="ul" sx={{ m: 0, pl: 2.5, display: 'grid', gap: 0.75 }}>
+              {[
+                'Real-time stock across every location',
+                'QR scanning, counts and stocktake',
+                'Orders, payments and approvals in one place',
+              ].map((item) => (
+                <Typography key={item} component="li" variant="body2" sx={{ opacity: 0.9 }}>
+                  {item}
+                </Typography>
+              ))}
+            </Box>
+
+            <Typography variant="caption" sx={{ mt: 'auto', opacity: 0.72, lineHeight: 1.5 }}>
+              Inventory Staff: sign in from Sylver&apos;s mobile app to scan QR tags and submit counts — this portal is desktop-only.
+            </Typography>
+          </Box>
+
+          {/* Form panel */}
+          <Box sx={{ p: { xs: 3, md: 4 } }}>
+            <Typography variant="h6" component="h2" sx={{ fontWeight: 700, mb: 0.5 }}>
+              Sign in
+            </Typography>
+            <Typography variant="body2" sx={{ color: colors.textSecondary, mb: 3 }}>
+              Use your admin credentials to manage products, inventory and orders.
+              Roles: Owner, Super Admin, Admin — Inventory Staff sign in from the mobile app instead.
             </Typography>
 
-            {/* Demo quick-fill: one tap per role populates the account, then press
-            Login. Covers all four sign-in roles so nothing is typed on stage. */}
+            {/* Demo quick-fill: one tap per role populates the account, then
+                press Login. Covers every portal sign-in role so nothing is
+                typed on stage. */}
             <Box
               sx={{
                 display: 'grid',
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1fr) minmax(0, 1fr)' },
-                gap: 1.5,
-                mb: 1,
+                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                gap: 1,
+                mb: 1.5,
               }}
             >
               {DEMO_ACCOUNTS.map((account) => {
                 const meta = roleMeta(account.username);
                 return (
-                  <motion.div
+                  <Button
                     key={account.username}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
+                    fullWidth
+                    variant="outlined"
+                    onClick={() => fillDemo(account.username)}
+                    aria-label={`Fill ${account.label} demo account`}
+                    disabled={loading}
+                    sx={{
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: 0.25,
+                      py: 1,
+                      px: 1.25,
+                      textTransform: 'none',
+                      color: colors.textPrimary,
+                      borderColor: colors.border,
+                      backgroundColor: colors.surface,
+                      '&:hover': {
+                        borderColor: meta.color,
+                        backgroundColor: colors.surfaceAlt,
+                      },
+                      '& .MuiButton-startIcon': {
+                        color: meta.color,
+                        ml: 0,
+                        mb: 0.25,
+                      },
+                    }}
                   >
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      onClick={() => fillDemo(account.username)}
-                      startIcon={<AdminPanelSettingsOutlined />}
-                      disabled={loading}
-                      aria-label={`Fill ${account.label} demo account`}
-                      sx={{
-                        py: 1.25,
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: 0.25,
-                        backgroundColor: meta.color,
-                        // White text on purpose: these tiles are painted with a
-                        // DARK role colour, while the theme's contained-primary
-                        // text colour is tuned for the light Sylver lime.
-                        color: '#fff',
-                        '&:hover': { backgroundColor: meta.color, filter: 'brightness(0.92)' },
-                        textTransform: 'none',
-                      }}
-                    >
-                      <Box sx={{ fontWeight: 800, letterSpacing: 0.5 }}>{account.label}</Box>
-                      <Box sx={{ fontSize: '0.7rem', opacity: 0.92, lineHeight: 1.2, textAlign: 'left' }}>
-                        <span>{showDemo ? `${account.username} / ${account.password}` : 'Tap to fill'}</span>
-                        {` · ${account.note}`}
-                      </Box>
-                    </Button>
-                  </motion.div>
+                    <AdminPanelSettingsOutlined fontSize="small" />
+                    <Box sx={{ fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.2 }}>
+                      {account.label}
+                    </Box>
+                    <Box sx={{ fontSize: '0.7rem', color: colors.textSecondary, lineHeight: 1.3, textAlign: 'left' }}>
+                      <span>{showDemo ? `${account.username} / ${account.password}` : 'Tap to fill'}</span>
+                      {` · ${account.note}`}
+                    </Box>
+                  </Button>
                 );
               })}
             </Box>
             <Typography
               variant="caption"
-              sx={{ display: 'block', mb: 3, color: colors.textSecondary, cursor: 'pointer', textDecoration: 'underline' }}
+              component="span"
+              sx={{ display: 'inline-block', mb: 3, color: colors.textSecondary, cursor: 'pointer', textDecoration: 'underline' }}
               onClick={() => setShowDemo(s => !s)}
             >
               {showDemo ? 'Hide demo credentials' : 'Show demo credentials'} — one tap fills the account, then press Login.
-            </Typography>
-            <Typography variant="caption" sx={{ display: 'block', mb: 3, color: colors.textSecondary }}>
-          📱 Inventory Staff: sign in from Sylver&apos;s mobile app to scan QR tags and submit counts — this portal is desktop-only.
             </Typography>
 
             {error ? <Alert severity="error" sx={{ mb: 2 }} aria-live="polite">{error}</Alert> : null}
@@ -367,23 +408,29 @@ export default function LoginPage({ onLogin }) {
                 Caps Lock is on — your password will not match.
                   </Typography>
                 )}
-                <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                  {/* The sign-in action is the primary action, so it takes the
-                      Sylver green (dark text — see the contrast note in
-                      theme.js). It used to be the old lime-yellow secondary. */}
-                  <Button fullWidth variant="contained" color="primary" onClick={handleSubmit} disabled={loading || lockoutLeft > 0} size="large" sx={{ mt: 2, fontWeight: 700 }}>
-                    {loading
-                      ? 'Signing in…'
-                      : lockoutLeft > 0
-                        ? `Locked — try again in ${lockoutLeft}s`
-                        : 'Login'}
-                  </Button>
-                </motion.div>
+                {/* The sign-in action is the primary action, so it takes the
+                    Sylver green (dark text — see the contrast note in
+                    theme.js). */}
+                <Button
+                  fullWidth
+                  variant="contained"
+                  color="primary"
+                  onClick={handleSubmit}
+                  disabled={loading || lockoutLeft > 0}
+                  size="large"
+                  sx={{ mt: 2, fontWeight: 700 }}
+                >
+                  {loading
+                    ? 'Signing in…'
+                    : lockoutLeft > 0
+                      ? `Locked — try again in ${lockoutLeft}s`
+                      : 'Login'}
+                </Button>
               </>
             )}
-          </Paper>
-        </motion.div>
-      </Container>
+          </Box>
+        </Paper>
+      </Box>
       <Snackbar
         open={snackbar.open}
         autoHideDuration={3000}

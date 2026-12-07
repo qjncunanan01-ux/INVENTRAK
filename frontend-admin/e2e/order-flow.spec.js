@@ -122,7 +122,7 @@ test.describe('Navigation & Role-Based Access', () => {
 
     // All sections should be visible
     await expect(navLink(page, /dashboard/i)).toBeVisible();
-    await expect(navLink(page, /inventory levels/i)).toBeVisible();
+    await expect(navLink(page, /stock levels/i)).toBeVisible();
     await expect(navLink(page, /stock movement/i)).toBeVisible();
     await expect(navLink(page, /products/i)).toBeVisible();
     await expect(navLink(page, /order inquiries/i)).toBeVisible();
@@ -134,7 +134,7 @@ test.describe('Navigation & Role-Based Access', () => {
     await loginAsStaff(page);
 
     // Staff see the daily inventory modules they legitimately work with.
-    await expect(navLink(page, /inventory levels/i)).toBeVisible();
+    await expect(navLink(page, /stock levels/i)).toBeVisible();
     await expect(navLink(page, /scan & stock/i)).toBeVisible();
     await expect(navLink(page, /shelf vs system/i)).toBeVisible();
 
@@ -163,7 +163,7 @@ test.describe('Navigation & Role-Based Access', () => {
   test('navigate to Inventory page', async ({ page }) => {
     await loginAsAdmin(page);
 
-    await navLink(page, /inventory levels/i).click();
+    await navLink(page, /stock levels/i).click();
     await page.waitForURL('**/inventory', { timeout: 5_000 });
     // Inventory page has a search field and product table
     await expect(page.getByRole('textbox', { name: /search products/i })).toBeVisible({ timeout: 5_000 });
@@ -196,7 +196,7 @@ test.describe('Navigation & Role-Based Access', () => {
       await page.waitForTimeout(300);
 
       // Sidebar should collapse (labels hidden) or expand (labels visible)
-      const inventoryLink = navLink(page, /inventory levels/i);
+      const inventoryLink = navLink(page, /stock levels/i);
       // After toggle, the link text might be hidden (mini mode) or visible
       const isVisible = await inventoryLink.isVisible();
       // Toggle back
@@ -266,7 +266,7 @@ test.describe('Order Inquiries Page', () => {
 test.describe('Inventory Page', () => {
   test('inventory page loads with product data', async ({ page }) => {
     await loginAsAdmin(page);
-    await navLink(page, /inventory levels/i).click();
+    await navLink(page, /stock levels/i).click();
     await page.waitForURL('**/inventory', { timeout: 5_000 });
 
     // Search field (MUI TextField uses label)

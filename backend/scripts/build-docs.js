@@ -84,7 +84,7 @@ function main() {
   // drop files, e.g. anything starting with _). Without this, the static docs
   // site can silently break after deployment.
   fs.writeFileSync(path.join(docsDir, '.nojekyll'), '');
-  console.log(`✓ Built static docs site in ${path.relative(process.cwd(), docsDir)}`);
+ console.log(` Built static docs site in ${path.relative(process.cwd(), docsDir)}`);
   console.log('  index.html (self-contained Swagger UI) + openapi.json + .nojekyll');
 }
 

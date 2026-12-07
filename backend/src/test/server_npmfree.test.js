@@ -19,6 +19,7 @@ fs.writeFileSync(path.join(process.env.INVENTRAK_DATA_DIR, 'order_inquiries.json
 fs.writeFileSync(path.join(process.env.INVENTRAK_DATA_DIR, 'stock_movements.json'), '[]');
 
 const { createServer } = require('../server_npmfree');
+const { listenOn } = require('./listen');
 
 let server;
 let baseUrl;
@@ -26,7 +27,7 @@ let adminToken;
 let ownerToken;
 
 before(async() => {
-  server = createServer(0);
+  server = await listenOn(createServer(0));
   const port = server.address().port;
   baseUrl = `http://127.0.0.1:${port}`;
   const loginRes = await fetch(`${baseUrl}/api/auth/login`, {

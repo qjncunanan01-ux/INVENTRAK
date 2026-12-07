@@ -145,7 +145,7 @@ export default function PaymentScreen({ route, navigation }) {
   if (paymentResult) {
     return (
       <View style={styles.center}>
-        <Text style={styles.bigGlyph}>{paymentResult === 'paid' ? '✓' : '⌛'}</Text>
+        <Text style={styles.bigGlyph}>{paymentResult === 'paid' ? 'Paid' : 'Pending'}</Text>
         <Text style={styles.title}>{qrphGateway ? 'QR Ph payment confirmed' : paymentResult === 'paid' ? 'Demo transaction complete' : 'Payment sent for review'}</Text>
         <Text style={styles.subtitle}>
           {qrphGateway
@@ -182,7 +182,6 @@ export default function PaymentScreen({ route, navigation }) {
 
       {payment.payment_method === 'card' ? (
         <View style={styles.demoCard}>
-          <Text style={styles.demoCardGlyph}>💳</Text>
           <Text style={styles.demoCardTitle}>No card details required</Text>
           <Text style={styles.demoCardBody}>The button below completes a clearly labelled demo transaction.</Text>
         </View>
@@ -247,7 +246,7 @@ export default function PaymentScreen({ route, navigation }) {
           <TextInput style={styles.referenceInput} value={paymentAmount} onChangeText={setPaymentAmount} keyboardType="decimal-pad" placeholder="Amount paid (PHP)" accessibilityLabel="Payment amount in PHP" />
           <TextInput style={styles.referenceInput} value={paymentDate} onChangeText={setPaymentDate} placeholder="Payment date (YYYY-MM-DD)" accessibilityLabel="Payment date" />
           <TouchableOpacity style={[styles.btn, styles.btnLink]} onPress={chooseReceipt}>
-            <Text style={styles.btnLinkText}>{proofData ? 'Receipt image attached ✓' : 'Attach payment receipt image'}</Text>
+            <Text style={styles.btnLinkText}>{proofData ? 'Receipt image attached' : 'Attach payment receipt image'}</Text>
           </TouchableOpacity>
           {proofData ? <Image source={{ uri: proofData }} style={{ width: 140, height: 140, alignSelf: 'center', marginBottom: 12, borderRadius: 8 }} resizeMode="contain" /> : null}
           <Text style={styles.hint}>
@@ -292,7 +291,6 @@ export default function PaymentScreen({ route, navigation }) {
       {/* Payment error dialog (cross-platform) */}
       <Dialog
         visible={showError}
-        glyph="⚠️"
         title="Payment issue"
         body={errorMsg}
         confirmLabel="Got it"

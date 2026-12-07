@@ -37,9 +37,9 @@ import { useThemeColors } from '../../theme-context';
 // instruction, so the person who counted (or proposed the move) is told what
 // to fix without a second screen, a second request, or a new permission.
 const STATUS_META = {
-  pending: { glyph: '⏳', label: 'Pending' },
-  approved: { glyph: '✅', label: 'Approved' },
-  rejected: { glyph: '❌', label: 'Rejected' },
+  pending: { label: 'Pending' },
+  approved: { label: 'Approved' },
+  rejected: { label: 'Rejected' },
 };
 
 // How often the open tab re-checks the server for decisions. Chosen for the
@@ -199,7 +199,7 @@ export default function RequestsScreen() {
             need the person holding the phone to do something. */}
         {correctionCount > 0 ? (
           <Text style={styles.correctionsNote}>
-            ⚠ {correctionCount} request(s) need a correction — read the note, then resubmit.
+            {correctionCount} request(s) need a correction — read the note, then resubmit.
           </Text>
         ) : null}
       </View>
@@ -227,7 +227,7 @@ export default function RequestsScreen() {
                     item.status === 'pending' && styles.badgePending,
                   ]}
                 >
-                  {meta.glyph} {meta.label}
+                  {meta.label}
                 </Text>
               </View>
               {/* Count and transfer rows differ only in what the move was: a

@@ -91,7 +91,7 @@ function lanIP() {
 
 async function startBackend() {
   if (await isPortUp(BACKEND_PORT)) {
-    log(`  ✓ backend already running on :${BACKEND_PORT} (reusing)`);
+ log(` backend already running on :${BACKEND_PORT} (reusing)`);
     summary.push(`Backend    http://localhost:${BACKEND_PORT}   (already running)`);
     return;
   }
@@ -104,7 +104,7 @@ async function startBackend() {
     const child = run(`node ${entry}`, {
       cwd: BACKEND,
       env: { PORT: String(BACKEND_PORT) },
-      onStdout: (s) => { if (/running on/.test(s)) log('  ✓ backend booted'); },
+ onStdout: (s) => { if (/running on/.test(s)) log(' backend booted'); },
     });
     let up = false;
     for (let i = 0; i < 12; i++) {
@@ -116,10 +116,10 @@ async function startBackend() {
       summary.push(`Backend    http://localhost:${BACKEND_PORT}`);
       return;
     }
-    log(`  ✗ ${entry} did not boot, trying next...`);
+ log(` ${entry} did not boot, trying next...`);
     try { child.kill(); } catch (_) { /* ignore */ }
   }
-  log('  ✗ could not start any backend — run "cd backend && npm install" first');
+ log(' could not start any backend — run "cd backend && npm install" first');
 }
 
 async function ensureCloudflared() {
@@ -135,7 +135,7 @@ async function ensureCloudflared() {
 
 async function startTunnel() {
   if (!(await ensureCloudflared())) {
-    log('  ✗ cloudflared unavailable — falling back to LAN-only mode');
+ log(' cloudflared unavailable — falling back to LAN-only mode');
     summary.push(`Public URL  (none) — phone must be on same Wi-Fi: http://${lanIP()}:${BACKEND_PORT}`);
     return null;
   }
@@ -146,7 +146,7 @@ async function startTunnel() {
       const m = s.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
       if (m && !publicUrl) {
         publicUrl = m[0];
-        log(`  ✓ public URL: ${publicUrl}`);
+ log(` public URL: ${publicUrl}`);
         summary.push(`Public URL ${publicUrl}   (works from any network)`);
       }
     },
@@ -154,7 +154,7 @@ async function startTunnel() {
       const m = s.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
       if (m && !publicUrl) {
         publicUrl = m[0];
-        log(`  ✓ public URL: ${publicUrl}`);
+ log(` public URL: ${publicUrl}`);
         summary.push(`Public URL ${publicUrl}   (works from any network)`);
       }
     },
@@ -172,7 +172,7 @@ async function startTunnel() {
 
 async function startAdmin() {
   if (await isPortUp(ADMIN_PORT, '127.0.0.1')) {
-    log(`  ✓ admin dashboard already running on :${ADMIN_PORT} (reusing)`);
+ log(` admin dashboard already running on :${ADMIN_PORT} (reusing)`);
     summary.push(`Admin      http://localhost:${ADMIN_PORT}   (already running)`);
     return;
   }
@@ -185,12 +185,12 @@ async function startAdmin() {
   for (let i = 0; i < 90; i++) {
     await wait(1000);
     if (await isPortUp(ADMIN_PORT, '127.0.0.1')) {
-      log('  ✓ admin dashboard up');
+ log(' admin dashboard up');
       summary.push(`Admin      http://localhost:${ADMIN_PORT}`);
       return;
     }
   }
-  log('  ✗ admin dashboard did not come up in 90s (check frontend-admin/node_modules)');
+ log(' admin dashboard did not come up in 90s (check frontend-admin/node_modules)');
   summary.push('Admin      (failed to start — see log above)');
 }
 

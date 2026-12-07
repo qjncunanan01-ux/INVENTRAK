@@ -189,7 +189,7 @@ export default function SecurityPage({ onLogout }) {
             {recoveryCodes && (
               <Box sx={{ mt: 3, p: 2, borderRadius: 2, border: '1px solid', borderColor: 'warning.main', backgroundColor: 'rgba(255, 193, 7, 0.08)' }}>
                 <Typography variant="subtitle2" gutterBottom sx={{ color: 'warning.dark' }}>
-                ⚠️ Save these one-time recovery codes now — they are shown only once
+                Save these one-time recovery codes now — they are shown only once
                 </Typography>
                 <Typography variant="body2" sx={{ color: colors.textSecondary, mb: 1 }}>
                 If you lose your phone, enter any unused code instead of the authenticator code at login. Each code works once.

@@ -130,7 +130,6 @@ export default function NotificationsScreen({ navigation }) {
   if (!isLoggedIn) {
     return (
       <View style={styles.center}>
-        <Text style={styles.guestGlyph}>🔔</Text>
         <Text style={styles.guestTitle}>Log in to see updates</Text>
         <Text style={styles.guestSub}>
           Order status notifications will appear here once you have an account.
@@ -189,7 +188,6 @@ export default function NotificationsScreen({ navigation }) {
         )}
         ListEmptyComponent={
           <EmptyState
-            glyph="🔔"
             title="No notifications yet"
             sub="Your order status updates will show up here after you place an order."
           />

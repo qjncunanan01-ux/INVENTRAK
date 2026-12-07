@@ -13,6 +13,7 @@ process.env.INVENTRAK_DB_PATH = path.join(tmpDir, 'test.db');
 
 const { app, seedDatabase } = require('../app');
 const { db } = require('../db');
+const { listenOn } = require('./listen');
 
 let server;
 let baseUrl;
@@ -21,7 +22,7 @@ let ownerToken;
 
 before(async() => {
   seedDatabase();
-  server = app.listen(0);
+  server = await listenOn(app.listen(0));
   const port = server.address().port;
   baseUrl = `http://127.0.0.1:${port}`;
   const ownerLogin = await fetch(`${baseUrl}/api/auth/login`, {

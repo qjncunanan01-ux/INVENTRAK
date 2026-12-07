@@ -89,6 +89,11 @@ export const resolveAlert = client.resolveAlert;
 export const listSales = client.listSales;
 export const createSale = client.createSale;
 export const listUsers = client.listUsers;
+// Role changes (Account & Permission Management): the ONLY way to change a
+// role once an account exists — the public register endpoint hardcodes
+// 'customer'. The new role takes effect at the target's NEXT sign-in because
+// the session token embeds the role at login time.
+export const promoteUser = client.promoteUser;
 export const listStockAdjustments = client.listStockAdjustments;
 export const createStockAdjustment = client.createStockAdjustment;
 export const approveStockAdjustment = client.approveStockAdjustment;

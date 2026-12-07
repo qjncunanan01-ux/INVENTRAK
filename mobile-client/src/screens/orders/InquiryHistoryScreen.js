@@ -383,7 +383,7 @@ export default function InquiryHistoryScreen({ navigation }) {
     return (
       <View style={[styles.backOrder, open ? styles.backOrderOpen : styles.backOrderDone]}>
         <Text style={[styles.backOrderLabel, open ? styles.backOrderLabelOpen : styles.backOrderLabelDone]}>
-          {open ? '⏳ Back order' : status === 'cancelled' ? '✕ Back order cancelled' : '✅ Back order fulfilled'}
+          {open ? 'Back order open' : status === 'cancelled' ? 'Back order cancelled' : 'Back order fulfilled'}
         </Text>
         {backOrder.reason ? (
           <Text style={styles.backOrderText}>{backOrder.reason}</Text>
@@ -444,7 +444,6 @@ export default function InquiryHistoryScreen({ navigation }) {
   if (!isLoggedIn) {
     return (
       <View style={styles.center}>
-        <Text style={styles.guestGlyph}>✓</Text>
         <Text style={styles.guestTitle}>Log in to see your orders</Text>
         <Text style={styles.guestSub}>
           Your order history will appear here once you have an account.
@@ -529,11 +528,11 @@ export default function InquiryHistoryScreen({ navigation }) {
               Payment: {(item.payment_method || 'cod').toUpperCase()}
               {item.bulk_discount_amount ? ` · −P${Number(item.bulk_discount_amount).toFixed(2)} bulk discount` : ''}
               {COMPANY_DEMO && item.fulfillment_method === 'courier' && Number(item.delivery_fee || 0) > 0 ? ` · P${Number(item.delivery_fee).toFixed(2)} delivery` : ''}
-              {item.payment_status === 'paid' ? ' · ✅ PAID' : ''}
+              {item.payment_status === 'paid' ? ' · PAID' : ''}
               {item.payment_status === 'partial' ? ` · Partial: P${Number(item.amount_paid || 0).toFixed(2)} paid` : ''}
               {item.payment_status === 'pending_verification' ? ' · ⌛ Payment submitted for review' : ''}
               {item.payment_status === 'credit_pending' ? ' · ⌛ Existing credit terms awaiting staff approval' : ''}
-              {item.payment_status === 'credit_approved' ? ` · ✅ Existing credit terms approved · P${Math.max(0, Number(item.estimated_cost || 0) + Number(item.delivery_fee || 0) - Number(item.amount_paid || 0)).toFixed(2)} on account` : ''}
+              {item.payment_status === 'credit_approved' ? ` · Existing credit terms approved · P${Math.max(0, Number(item.estimated_cost || 0) + Number(item.delivery_fee || 0) - Number(item.amount_paid || 0)).toFixed(2)} on account` : ''}
               {!COMPANY_DEMO && item.payment_method === 'qrph' && item.payment_status !== 'paid' ? ' · ⏳ QR Ph payment due' : ''}
               {['unpaid', 'partial', 'failed'].includes(item.payment_status) && ['gcash', 'bank_transfer'].includes(item.payment_method) ? ' · ⏳ Payment due' : ''}
               {item.payment_customer_reference ? ` · GCash ref ${item.payment_customer_reference}` : ''}
@@ -551,12 +550,12 @@ export default function InquiryHistoryScreen({ navigation }) {
             ) : null}
             {/* Fulfilment preference + where it goes (Part 11). */}
             <Text style={styles.detail}>
-              {item.fulfillment_method === 'courier' ? '🚚' : '🏬'}{' '}
+              {item.fulfillment_method === 'courier' ? 'Courier' : 'Pickup'}{' · '}
               {FULFILLMENT_LABELS[item.fulfillment_method] || FULFILLMENT_LABELS.pickup}
             </Text>
             {item.delivery_address ? (
               <Text style={styles.detail} numberOfLines={2}>
-                📍 {item.delivery_address}
+                {item.delivery_address}
               </Text>
             ) : null}
             {item.fulfillment_method === 'courier' ? (
@@ -733,7 +732,6 @@ export default function InquiryHistoryScreen({ navigation }) {
         )}
         ListEmptyComponent={
           <EmptyState
-            glyph="📋"
             title={tab === 'all' ? 'No orders yet' : `No ${tab} orders`}
             sub={
               tab === 'all'
@@ -757,7 +755,6 @@ export default function InquiryHistoryScreen({ navigation }) {
           types is stored with the cancellation. */}
       <Dialog
         visible={!!cancelTarget}
-        glyph="✕"
         title="Cancel this order?"
         body={
           cancelNote
@@ -820,7 +817,7 @@ export default function InquiryHistoryScreen({ navigation }) {
             </View>
             <TextInput style={styles.formInput} multiline value={returnMessage} onChangeText={setReturnMessage} placeholder="Describe the issue (optional)" maxLength={1000} />
             <TouchableOpacity style={styles.requestBtn} onPress={chooseReturnPhoto}>
-              <Text style={styles.requestBtnText}>{returnProofData ? 'Photo attached ✓' : 'Attach issue photo'}</Text>
+              <Text style={styles.requestBtnText}>{returnProofData ? 'Photo attached' : 'Attach issue photo'}</Text>
             </TouchableOpacity>
             {returnProofData ? <Image source={{ uri: returnProofData }} style={styles.proofPreview} resizeMode="contain" /> : null}
             {requestError ? <Text style={styles.formError}>{requestError}</Text> : null}
