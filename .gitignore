@@ -74,3 +74,4 @@ frontend-admin/e2e/__snapshots__/
 
 # Local release keystore (signing secret - never commit)
 mobile-client/.keystore/
+staff-client/.keystore/
