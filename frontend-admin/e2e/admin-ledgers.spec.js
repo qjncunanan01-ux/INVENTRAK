@@ -37,11 +37,23 @@ async function loginAsAdmin(page) {
   await expect(page.getByText('Admin Dashboard')).toBeVisible();
 }
 
-// The sidebar entry must exist AND must navigate: a nav item whose route is
-// missing renders a page the router does not know, which is exactly the
-// regression the app's structural tests cannot see.
+// Sidebar entries are opened the way a user opens them: a nav item whose route
+// is missing renders a page the router does not know, which is exactly the
+// regression the app's structural tests cannot see. Used for Backup & Restore
+// and Approvals, which are in NAV_SECTIONS.
 async function openLedger(page, label, heading) {
   await page.getByRole('link', { name: new RegExp(label, 'i') }).first().click();
+  await expect(page.getByRole('heading', { level: 6, name: heading })).toBeVisible({ timeout: 10_000 });
+}
+
+// Notifications, Unit Conversions and Back Orders are deliberately absent from
+// the sidebar: they are routed but policy-dependent, so AdminLayout.jsx keeps
+// them out until Sylver confirms the workflow needs them, and
+// AdminLayout.test.jsx locks that in (the labels are in its "must not render"
+// lists). They are still real pages with real URLs, so they are opened by
+// direct navigation — the assertions afterwards are unchanged.
+async function openDirect(page, path, heading) {
+  await page.goto(path);
   await expect(page.getByRole('heading', { level: 6, name: heading })).toBeVisible({ timeout: 10_000 });
 }
 
@@ -51,7 +63,7 @@ test.describe('Admin ledgers', () => {
   });
 
   test('notifications ledger loads its records from the API', async ({ page }) => {
-    await openLedger(page, 'Notifications', 'Notification ledger');
+    await openDirect(page, '/notifications', 'Notification ledger');
     // The table is driven by GET /api/notifications; a failed request would
     // leave the loading row in place forever.
     await expect(page.getByRole('cell', { name: 'Loading…' })).toHaveCount(0, { timeout: 15_000 });
@@ -59,13 +71,13 @@ test.describe('Admin ledgers', () => {
   });
 
   test('unit conversions page offers the catalog form', async ({ page }) => {
-    await openLedger(page, 'Unit Conversions', 'Add or update a conversion');
+    await openDirect(page, '/unit-conversions', 'Add or update a conversion');
     await expect(page.getByLabel(/from unit/i)).toBeVisible();
     await expect(page.getByLabel(/to unit/i)).toBeVisible();
   });
 
   test('back orders page loads the ledger', async ({ page }) => {
-    await openLedger(page, 'Back Orders', 'Back orders');
+    await openDirect(page, '/back-orders', 'Back orders');
     await expect(page.getByRole('cell', { name: 'Loading…' })).toHaveCount(0, { timeout: 15_000 });
   });
 

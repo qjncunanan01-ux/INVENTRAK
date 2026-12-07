@@ -63,7 +63,7 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 | 16b | Stockroom 1 inventory | [ ] | Same idea — location named “Stockroom 1” |
 | 16c | Stockroom 2 inventory | [ ] | Same idea — location named “Stockroom 2” |
 | 17 | Stock-In Management | [x] | Catalog & Orders → Scan & Stock + Stock Control → Stock Movement |
-| 17a | Do not allow previous date in expiry date | [ ] | Not enforced yet |
+| 17a | Do not allow previous date in expiry date | [x] | Refused with 400 (`expiry_date cannot be in the past`) on stock receiving and on physical counts; today is still accepted |
 | 18 | Stock-Out Management | [x] | Stock Control → Stock Movement + sale path |
 | 19 | Stock Transfer Management | [x] | Stock Control → Stock Transfers |
 | 20 | Inventory Adjustment | [x] | Stock Control → Stock Adjustments |
@@ -200,6 +200,7 @@ Check the items that are done. Leave the blanks for the ones that are not in the
   - Approvals — `/approvals`
   - Audit Trail — `/audit-trail`
   - System Settings — `/settings`
+  - Backup & Restore — `/backup`
 - Account
   - Security — `/security`
 
@@ -238,7 +239,7 @@ Check the items that are done. Leave the blanks for the ones that are not in the
 
 These are the real missing/partial items. For each one, decide: in scope → add it; out of scope → mark it out of scope so the form is honest.
 
-1. Past-expiry guard on stock-in / lot creation — should the system reject an expiry date that is before today?
+1. Past-expiry guard on stock-in / lot creation — resolved: a date before today is refused with 400 on stock receiving and on physical counts (`backend/src/stock-control/expiry.js`, covered by `backend/src/test/expiry-guard.test.js`); today is still accepted.
 2. Approver comments / correction requests on rejections — should a reject show a correction message to the staff member?
 3. Unit/packaging conversion module — resolved: it is in the system (`Catalog & Orders → Unit & Packaging Conversions`, backend `/api/unit-conversions`); the table starts empty, so add a rate before the demo.
 4. Report-template editor — is the current Management report enough, or do you want a template picker/column chooser?

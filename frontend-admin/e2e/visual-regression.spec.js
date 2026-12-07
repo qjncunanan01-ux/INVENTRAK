@@ -56,6 +56,11 @@ import {
 //      WebGL frame left to pin: the only shader is the login background, and
 //      the suite always runs with reduced motion.)
 //
+// The baselines are NOT committed: `frontend-admin/e2e/*-snapshots/` is
+// git-ignored, so the PNGs live only on the machine that recorded them. A
+// fresh clone has none and has to create them with `--update-snapshots` (below)
+// before a comparison means anything.
+//
 // Regenerate the baselines after an intentional UI change (always against a
 // fresh build — `vite preview` serves build/, so a stale bundle would encode
 // the old UI):

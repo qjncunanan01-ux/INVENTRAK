@@ -10,7 +10,7 @@ Every number below is reproducible from a clean clone:
 ```bash
 cd backend
 npm run seed     # deterministic: fixed-seed PRNG -> identical 612-row ledger
-npm run verify   # 771/771
+npm run verify   # 823/823
 ```
 
 **The deck:** [`docs/algorithms-deck.html`](docs/algorithms-deck.html) — this whole
@@ -809,10 +809,10 @@ overstating money-at-risk accuses someone of shrinkage.
 
 ```bash
 cd backend
-npm run verify      # 771/771 across 60 suites
+npm run verify      # 823/823 across 65 test files
 ```
 
-Every test file in `src/test/` is listed in the `npm test` script — 63 files,
+Every test file in `src/test/` is listed in the `npm test` script — 65 files,
 all run. (Three of them had been left off the list, so 106 real tests were
 being skipped without anyone noticing.)
 

@@ -49,6 +49,7 @@ const { reconcile } = require('./insights/reconciliation');
 const { calculateReplenishment, classifyAbc } = require('./insights/replenishment');
 const { buildReorderSuggestions } = require('./insights/reorder-suggestions');
 const { compareLots } = require('./stock-control/lot-allocation');
+const { parseExpiryDate, isPastExpiry } = require('./stock-control/expiry');
 const { schedule, shelfDetail } = require('./inventory/stocktake');
 const { buildEnvelope, envelopeError, restoreResult } = require('./governance/backup');
 const backupRemote = require('./governance/backup-remote');
@@ -3698,25 +3699,11 @@ const server = http.createServer((req, res) => {
         if (!obj.product_id || !obj.qty || !obj.type) {
           return sendJson(res, 400, { error: 'Validation failed', details: ['product_id, qty and type are required'] });
         }
-        // Optional FEFO expiry — mirrors the SQLite backend's normalization:
-        // accept YYYY-MM-DD (or a full ISO timestamp, trimmed to its date
-        // part), reject anything else. Strict calendar check (round-trip):
-        // V8 parses 2027-02-31 as Mar 3, so a plain isValidDate() would stamp
-        // lots with nonexistent days.
-        let expiryDate = null;
-        if (obj.expiry_date !== undefined && obj.expiry_date !== null && obj.expiry_date !== '') {
-          const raw = String(obj.expiry_date).trim();
-          const normalized = raw.slice(0, 10);
-          const asDate = new Date(`${normalized}T00:00:00Z`);
-          if (
-            !/^\d{4}-\d{2}-\d{2}$/.test(normalized) ||
-            Number.isNaN(asDate.getTime()) ||
-            asDate.toISOString().slice(0, 10) !== normalized
-          ) {
-            return sendJson(res, 400, { error: 'expiry_date must be a valid date (YYYY-MM-DD)' });
-          }
-          expiryDate = normalized;
-        }
+        // Optional FEFO expiry — one shared parser, so this backend and the
+        // SQLite route cannot drift on what a valid best-before date is.
+        const expiry = parseExpiryDate(obj.expiry_date);
+        if (expiry.error) return sendJson(res, 400, { error: expiry.error });
+        const expiryDate = expiry.value;
         if (!['stock-in', 'stock-out', 'transfer', 'adjustment'].includes(obj.type)) {
           return sendJson(res, 400, {
             error: 'Invalid type. Must be one of: stock-in, stock-out, transfer, adjustment',
@@ -3971,9 +3958,9 @@ const server = http.createServer((req, res) => {
           return sendJson(res, 400, { error: 'Validation failed', details: ['new_qty must be a number >= 0'] });
         if (obj.reason && String(obj.reason).length > 300)
           return sendJson(res, 400, { error: 'Validation failed', details: ['reason must be at most 300 characters'] });
-        // Optional best-before date read off the label during the physical
-        // count. Strict ISO YYYY-MM-DD and a REAL calendar date (2026-02-31
-        // is rejected), mirroring the SQLite validate({ date: true }) rule.
+        // Best-before read off the label during the count. The format is
+        // checked here so the error keeps this route's Validation-failed
+        // envelope; the past-date rule is shared with stock receiving.
         let expiryDate = null;
         if (obj.expiry_date !== undefined && obj.expiry_date !== null && obj.expiry_date !== '') {
           const v = String(obj.expiry_date);
@@ -3987,6 +3974,9 @@ const server = http.createServer((req, res) => {
               error: 'Validation failed',
               details: ['expiry_date must be a valid date (YYYY-MM-DD)'],
             });
+          }
+          if (isPastExpiry(v)) {
+            return sendJson(res, 400, { error: 'expiry_date cannot be in the past' });
           }
           expiryDate = v;
         }

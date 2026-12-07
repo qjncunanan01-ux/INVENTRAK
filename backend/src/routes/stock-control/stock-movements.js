@@ -6,6 +6,7 @@ const { adminOnly } = require('../../middleware');
 const { validate } = require('../../validation');
 const { audit } = require('../../audit');
 const { quantityInProductUnit } = require('../../stock-control/unit-conversion');
+const { parseExpiryDate } = require('../../stock-control/expiry');
 const { resolveLocation, applyMovementEffect } = require('../../stock-control/stock-movement-helpers');
 
 // POST /api/stock-movement
@@ -21,16 +22,11 @@ router.post('/', authenticateToken, adminOnly, validate({
     return res.status(400).json({ error: `Invalid type. Must be one of: ${validTypes.join(', ')}` });
   }
 
-  let expiryDate = null;
-  if (expiry_date !== undefined && expiry_date !== null && expiry_date !== '') {
-    const raw = String(expiry_date).trim();
-    const normalized = raw.slice(0, 10);
-    const asDate = new Date(`${normalized}T00:00:00Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized) || Number.isNaN(asDate.getTime()) || asDate.toISOString().slice(0, 10) !== normalized) {
-      return res.status(400).json({ error: 'expiry_date must be a valid date (YYYY-MM-DD)' });
-    }
-    expiryDate = normalized;
-  }
+  // Best-before: blank means "no date"; malformed and past dates are refused
+  // (stock-control/expiry.js explains why the past is rejected).
+  const expiry = parseExpiryDate(expiry_date);
+  if (expiry.error) return res.status(400).json({ error: expiry.error });
+  const expiryDate = expiry.value;
 
   const product = db.prepare('SELECT id, unit FROM products WHERE id = ? AND status = ?').get(product_id, 'active');
   if (!product) return res.status(404).json({ error: 'Product not found or inactive' });

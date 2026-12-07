@@ -335,19 +335,26 @@ inventory screens. It needs **no backend**: every `/api/` call is replayed from
 (self-hosted Inter) and motion are pinned, so two runs are byte-identical and a
 failure means the UI actually changed.
 
+The baseline PNGs are **not committed**: `frontend-admin/e2e/*-snapshots/` is
+git-ignored, so the baselines exist only on the machine that recorded them. A
+fresh clone has none, and the first run has to create them — either
+`--update-snapshots` directly, or `npm run test:visual`, which fails with
+"snapshot doesn't exist" and writes the new set for you to inspect.
+
 ```bash
 cd frontend-admin
-npm run test:visual                # build + compare (what you run locally)
-npx playwright test visual-regression --update-snapshots   # after an intended UI change
-npm run test:visual:record         # refresh the recorded API data
+npm run test:visual                                       # build + compare against the local baselines
+npx playwright test visual-regression --update-snapshots  # create or refresh them after an intended UI change
+npm run test:visual:record                                # refresh the recorded API data
 ```
 
 Re-recording is the only step that needs a live backend (`cd backend && npm run
 seed && npm start`). It rewrites the fixture file wholesale, so commit that diff
-with whatever motivated it. The suite is deliberately not a CI gate — the
-baselines were recorded on Windows, and pixel comparisons are platform-specific.
-The spec's file header explains why each determinism pin is there; read it
-before removing one.
+with whatever motivated it. The suite is deliberately not a CI gate: baselines
+are local and platform-specific, so a pixel difference only means something on
+the machine that recorded it, and CI runs the `admin-login` and `order-flow`
+flows instead. The spec's file header explains why each determinism pin is
+there; read it before removing one.
 
 ### Spec Tooling (OpenAPI as source of truth)
 

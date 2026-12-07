@@ -335,3 +335,79 @@ test('notification ledger records real attempts and is admin-only', async() => {
     assert.equal(r.status, 403, `${label} staff forbidden`);
   }
 });
+
+test('notification ledger: filters, paging and totals agree on both backends', async() => {
+  for (const [label, get] of SIDES) {
+    const side = get();
+    useRecorderFor(label);
+
+    // Two more attempts, so the ledger has more than one row to page through.
+    const stamp = Date.now();
+    for (const n of [1, 2]) {
+      const username = `ledger-${label}-${stamp}-${n}`;
+      const reg = await call(side.url, '/api/auth/register', {
+        method: 'POST',
+        body: { username, password: 'StrongPass123!', email: `${username}@example.com`, phone: '09171234567' },
+      });
+      assert.equal(reg.status, 200, `${label} register ${n}`);
+    }
+
+    let r = await call(side.url, '/api/notifications', { token: side.token.admin });
+    assert.equal(r.status, 200);
+    const total = r.json.total;
+    assert.ok(total >= 2, `${label} ledger has rows to page`);
+    assert.equal(r.json.limit, 200, `${label} default page size is 200`);
+    assert.equal(r.json.offset, 0);
+    // A page is returned oldest-first so the caller can render top-to-bottom.
+    assert.ok(
+      r.json.rows.every((row, i, rows) => i === 0 || rows[i - 1].id < row.id),
+      `${label} rows ascend within the page`,
+    );
+
+    // Filters narrow the total, not just the page — that is what a ledger
+    // header count reads.
+    r = await call(side.url, '/api/notifications?event=verification&channel=email', { token: side.token.admin });
+    assert.equal(r.status, 200);
+    assert.ok(r.json.rows.length >= 2, `${label} filtered rows`);
+    for (const row of r.json.rows) {
+      assert.equal(row.event, 'verification', `${label} event filter`);
+      assert.equal(row.channel, 'email', `${label} channel filter`);
+    }
+    assert.ok(r.json.total <= total, `${label} filtered total is not the unfiltered one`);
+
+    // An unknown value is an empty page, not everything.
+    r = await call(side.url, '/api/notifications?event=no-such-event', { token: side.token.admin });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.rows, [], `${label} unknown event returns nothing`);
+    assert.equal(r.json.total, 0, `${label} unknown event total is 0`);
+
+    // A real status keeps the row that carries it.
+    const sample = (await call(side.url, '/api/notifications', { token: side.token.admin })).json.rows[0];
+    r = await call(side.url, `/api/notifications?status=${encodeURIComponent(sample.status)}`, {
+      token: side.token.admin,
+    });
+    assert.equal(r.status, 200);
+    assert.ok(r.json.rows.some((row) => row.id === sample.id), `${label} status filter keeps its rows`);
+
+    // Paging: limit/offset move the window, while total stays the size of the
+    // whole (unpaged) ledger.
+    const first = await call(side.url, '/api/notifications?limit=1&offset=0', { token: side.token.admin });
+    const second = await call(side.url, '/api/notifications?limit=1&offset=1', { token: side.token.admin });
+    assert.equal(first.json.rows.length, 1);
+    assert.equal(first.json.limit, 1);
+    assert.equal(first.json.total, total);
+    assert.equal(second.json.rows.length, 1);
+    assert.notEqual(first.json.rows[0].id, second.json.rows[0].id, `${label} offset pages`);
+
+    // Out-of-range values are clamped, never a 500 and never unbounded.
+    r = await call(side.url, '/api/notifications?limit=9999', { token: side.token.admin });
+    assert.equal(r.json.limit, 200, `${label} limit clamps to 200`);
+    r = await call(side.url, '/api/notifications?offset=100000', { token: side.token.admin });
+    assert.deepEqual(r.json.rows, [], `${label} past-the-end page is empty`);
+    assert.equal(r.json.total, total, `${label} total survives an empty page`);
+
+    // A missing record is a 404, not an empty body.
+    r = await call(side.url, '/api/notifications/999999', { token: side.token.admin });
+    assert.equal(r.status, 404, `${label} unknown record`);
+  }
+});

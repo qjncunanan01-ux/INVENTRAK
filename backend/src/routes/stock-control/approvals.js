@@ -5,6 +5,7 @@ const { authenticateToken } = require('../../auth-core');
 const { adminOnly, staffOrAdmin } = require('../../middleware');
 const { validate } = require('../../validation');
 const { applyMovementEffect } = require('../../stock-control/stock-movement-helpers');
+const { isPastExpiry } = require('../../stock-control/expiry');
 const { audit } = require('../../audit');
 const { isIsoDate } = require('../../validation');
 const { SUBMISSION_TYPE, createCorrectionRequest, openCorrectionJoin } = require('../../stock-control/correction-helpers');
@@ -87,6 +88,12 @@ router.post('/stock-adjustments', authenticateToken, staffOrAdmin, validate({
   expiry_date: { date: true, maxLength: 10 },
 }), (req, res) => {
   const { product_id, location_id, new_qty, reason, expiry_date } = req.body;
+  // The format is already enforced by validate({ date: true }); this adds the
+  // past-date rule. Checked at submission because a pending row has no edit
+  // path, so a typo caught at approval would be stuck. A date that is still
+  // valid when submitted may legitimately pass by approval time — that is real
+  // expiry, not bad input.
+  if (isPastExpiry(expiry_date)) return res.status(400).json({ error: 'expiry_date cannot be in the past' });
   const product = db.prepare('SELECT id FROM products WHERE id = ? AND status = ?').get(product_id, 'active');
   if (!product) return res.status(404).json({ error: 'Product not found or inactive' });
   const loc = db.prepare('SELECT id FROM locations WHERE id = ?').get(location_id);

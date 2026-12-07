@@ -62,9 +62,12 @@ mobile-client/android-release.keystore
 mobile-client/android/keystore.properties
 frontend-admin/test-results/
 
-# Playwright visual-regression snapshots (per-machine platform suffixes,
-# regenerated on every run)
-frontend-admin/e2e/*-snapshots/
+# Playwright visual-regression snapshots. Per-machine and regenerated on every
+# run, so they are never committed — refresh a baseline with
+# `npx playwright test visual-regression --update-snapshots`.
+# (The old `e2e/*-snapshots/` pattern never matched: the actual directory is
+# two levels deep, at e2e/__snapshots__/<spec>-snapshots/.)
+frontend-admin/e2e/__snapshots__/
 
 # Freebuff runtime artifacts
 .c/freebuff/*.pid
