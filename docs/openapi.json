@@ -116,7 +116,7 @@
           "Admin"
         ],
         "operationId": "exportBackup",
-        "summary": "Export a full database snapshot (admin only)",
+        "summary": "Export a full database snapshot (Owner or Super Admin only)",
         "description": "A copy of the entire durable database — every table it holds — as one JSON document. This is the record that survives a redeploy: the backend container filesystem is wiped on deploy, so an off-container snapshot is the only recovery path. Exported and restores are both audited. The snapshot contains password hashes: it is a backup, not a report, and it must be stored accordingly.",
         "security": [
           {
@@ -147,7 +147,7 @@
           "Admin"
         ],
         "operationId": "pushBackup",
-        "summary": "Take a snapshot now and store it in the durable store (admin only)",
+        "summary": "Take a snapshot now and store it in the durable store (Owner or Super Admin only)",
         "description": "The on-demand half of the scheduled backup: the same snapshot the timer takes (BACKUP_INTERVAL_MINUTES, default hourly), pushed immediately. Additive by construction — a push is a NEW row in the durable store, so it can never overwrite the copy an admin is relying on. Answers 503 with a reason when this server has no durable store to push to (SUPABASE_URL/SUPABASE_KEY or BACKUP_REMOTE_URL/BACKUP_REMOTE_KEY unset, store unreachable, or the snapshot is larger than BACKUP_MAX_BYTES).",
         "security": [
           {
@@ -190,7 +190,7 @@
           "Admin"
         ],
         "operationId": "listStoredBackups",
-        "summary": "Snapshots held by the durable store, newest first (admin only)",
+        "summary": "Snapshots held by the durable store, newest first (Owner or Super Admin only)",
         "description": "What a restore can start from, so recovery does not depend on a file that was downloaded before the container went away. Reports rather than throws: \"the schedule is off\" and \"the store is unreachable\" are states an operator needs to read (ok=false plus a reason), not errors to hide. Returns metadata only — the snapshot bodies are not shipped by a listing — and never the store key.",
         "security": [
           {
@@ -223,7 +223,7 @@
           "Admin"
         ],
         "operationId": "restoreBackup",
-        "summary": "Restore the database from a snapshot (admin only)",
+        "summary": "Restore the database from a snapshot (Owner or Super Admin only)",
         "description": "Replaces the database contents with the supplied snapshot. Requires `confirm: true`, and the snapshot must come from the same driver this server runs. SQLite restores run inside a single transaction: a snapshot with dangling references is rejected and the live database is left untouched.",
         "security": [
           {
@@ -484,7 +484,7 @@
           "Users"
         ],
         "operationId": "listAuditTrail",
-        "summary": "Security audit log entries (admin only) â€” newest first",
+        "summary": "Security audit log entries (Owner or Super Admin only) â€” newest first",
         "security": [
           {
             "bearerAuth": []
@@ -610,6 +610,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "description": "Staff account refused from the customer app (portal=customer).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalDeniedError"
+                }
+              }
+            }
+          },
           "501": {
             "$ref": "#/components/responses/NotImplemented"
           }
@@ -684,6 +694,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "portal",
+            "in": "query",
+            "required": false,
+            "description": "Optional app portal; defaults to customer and refuses Inventory Staff accounts with customer_app_exclusive.",
+            "schema": {
+              "type": "string",
+              "default": "customer",
+              "enum": [
+                "customer"
+              ]
+            }
           }
         ],
         "responses": {
@@ -741,7 +764,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Forbidden â€” a mobile-only role (Inventory Staff) attempted to sign in from the web portal (portal=admin, code: portal_mobile_only), or a non-staff role attempted to sign in from the staff app (portal=staff, code: staff_app_exclusive).",
+            "description": "Forbidden: Inventory Staff cannot sign in from the customer app (portal=customer, code: customer_app_exclusive) or web portal (portal=admin, code: portal_mobile_only), and non-staff roles cannot sign in from the staff app (portal=staff, code: staff_app_exclusive).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1330,7 +1353,7 @@
           "Analytics"
         ],
         "operationId": "getCacheStats",
-        "summary": "In-memory cache statistics (admin only)",
+        "summary": "In-memory cache statistics (Owner or Super Admin only)",
         "security": [
           {
             "bearerAuth": []
@@ -1812,7 +1835,8 @@
           "Health"
         ],
         "operationId": "getIntegrity",
-        "summary": "Audit data integrity (duplicate stock rows, negative stock, FIFO lot drift, orphaned movements)",
+        "summary": "Audit data integrity (Owner or Super Admin only)",
+        "description": "Checks for duplicate stock rows, negative stock, FIFO lot drift and orphaned movements.",
         "security": [
           {
             "bearerAuth": []
@@ -1863,7 +1887,7 @@
                 "true"
               ]
             },
-            "description": "Only show items with total < 80"
+            "description": "Only show items below their movement-aware critical level"
           }
         ],
         "responses": {
@@ -1876,6 +1900,136 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/inventory/reorder-suggestions": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "getInventoryReorderSuggestions",
+        "summary": "Get advisory low-stock reorder recommendations",
+        "description": "Admin-tier only. Suggestions use the higher of the movement-aware critical level and configured reorder point. EOQ quantities are estimates based on recent demand and configured demo assumptions; products without recent demand require manual quantity review. This endpoint never creates or places a supplier order.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current advisory reorder list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "generated_at",
+                    "count",
+                    "items"
+                  ],
+                  "properties": {
+                    "generated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "product_id",
+                          "product_name",
+                          "on_hand",
+                          "critical_level",
+                          "reorder_point",
+                          "trigger_level",
+                          "safety_stock",
+                          "economic_order_quantity",
+                          "annual_demand",
+                          "lead_time_days",
+                          "recommended_quantity",
+                          "recommendation_basis",
+                          "urgency"
+                        ],
+                        "properties": {
+                          "product_id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "product_name": {
+                            "type": "string"
+                          },
+                          "on_hand": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "critical_level": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "reorder_point": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "trigger_level": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "safety_stock": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "economic_order_quantity": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "annual_demand": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "lead_time_days": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "recommended_quantity": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "nullable": true
+                          },
+                          "recommendation_basis": {
+                            "type": "string",
+                            "enum": [
+                              "eoq",
+                              "manual_review"
+                            ]
+                          },
+                          "urgency": {
+                            "type": "string",
+                            "enum": [
+                              "out_of_stock",
+                              "critical",
+                              "reorder"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           }
         }
       }
@@ -2301,6 +2455,20 @@
                         }
                       }
                     },
+                    "apps": {
+                      "type": "object",
+                      "description": "Latest shipped phone-app versions, read from each app.json at boot. A client compares these with its bundled version to tell the user an update exists. Null means that app.json was not present on the server.",
+                      "properties": {
+                        "customer": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "staff": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    },
                     "time": {
                       "type": "string",
                       "format": "date-time"
@@ -2451,7 +2619,12 @@
           "Optimization"
         ],
         "operationId": "getOptimizationBulk",
-        "summary": "Bulk optimization metrics for all products",
+        "summary": "Bulk optimization metrics for all products (Owner or Super Admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Bulk metrics",
@@ -2475,7 +2648,12 @@
           "Optimization"
         ],
         "operationId": "getOptimization",
-        "summary": "EOQ, ROP, safety stock, and turnover for one product",
+        "summary": "EOQ, ROP, safety stock, and turnover for one product (Owner or Super Admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "productId",
@@ -2509,7 +2687,12 @@
           "Optimization"
         ],
         "operationId": "getOptimizationAbc",
-        "summary": "ABC classification of products",
+        "summary": "ABC classification of products (Owner or Super Admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "ABC classifications",
@@ -2533,7 +2716,12 @@
           "Optimization"
         ],
         "operationId": "getOptimizationFsn",
-        "summary": "FSN (Fast/Slow/Non-moving) classification of products by movement frequency and recency",
+        "summary": "FSN (Fast/Slow/Non-moving) classification of products by movement frequency and recency (Owner or Super Admin only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "window",
@@ -2652,7 +2840,7 @@
         },
         "responses": {
           "201": {
-            "description": "Inquiry submitted (with the GCash payment step when payment_method is gcash/card)",
+            "description": "Inquiry submitted. Production QR Ph orders are repriced from the backend catalog and return a PayMongo-hosted checkout URL; paid status is recorded only from a verified PayMongo webhook. QR Ph is currently pickup-only because courier charges are confirmed separately.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2663,6 +2851,57 @@
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
+          },
+          "502": {
+            "description": "The order was recorded but PayMongo could not create its hosted checkout. The response includes order_id so the customer does not resubmit."
+          },
+          "503": {
+            "description": "PayMongo QR Ph secrets or checkout redirect settings are not configured."
+          }
+        }
+      }
+    },
+    "/api/webhooks/paymongo": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "operationId": "paymongoWebhook",
+        "summary": "Receive signed PayMongo checkout events",
+        "description": "Public provider callback. The backend validates the Paymongo-Signature against the raw request bytes and only applies a matching, exact-amount QR Ph payment. Configure PAYMONGO_WEBHOOK_SECRET separately from PAYMONGO_SECRET_KEY.",
+        "parameters": [
+          {
+            "name": "Paymongo-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "PayMongo event envelope, signed over the original raw bytes."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Webhook accepted or safely ignored as a duplicate/unmatched event."
+          },
+          "400": {
+            "description": "Malformed event payload."
+          },
+          "401": {
+            "description": "Invalid signature or live/test mode mismatch."
+          },
+          "503": {
+            "description": "Webhook secrets are not configured."
           }
         }
       }
@@ -2673,7 +2912,7 @@
           "Order Inquiries"
         ],
         "operationId": "updateOrderInquiry",
-        "summary": "Update inquiry status (pending -> approved -> fulfilled / rejected)",
+        "summary": "Update an order through its preparation and fulfillment lifecycle",
         "security": [
           {
             "bearerAuth": []
@@ -2704,6 +2943,7 @@
                     "enum": [
                       "pending",
                       "approved",
+                      "preparing",
                       "rejected",
                       "fulfilled",
                       "delivered"
@@ -2712,22 +2952,32 @@
                   "rejection_reason": {
                     "type": "string",
                     "maxLength": 500,
-                    "description": "Required when status is rejected; ignored otherwise. Stored on the inquiry and in the status timeline."
+                    "description": "Required when status is rejected; ignored otherwise. Stored on the order and in the status timeline."
                   },
                   "location_id": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Required when marking an inquiry fulfilled or delivered. Stock is deducted from this location and recorded as a sale."
+                    "description": "Optional location override for legacy fulfillment. New orders reserve stock automatically when preparation begins."
+                  },
+                  "delivery_fee": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Optional store-entered charge added to the Sylver order total. Omit for customer-booked Lalamove, whose fee is paid directly to the courier."
+                  },
+                  "delivery_schedule": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Optional store-confirmed delivery schedule. Not required when the customer books Lalamove directly."
                   }
                 },
-                "description": "Admin-only status change. Illegal transitions are refused with 409, and rejecting an inquiry without a reason is refused with 400. Cancellation is NOT available here — use POST /api/order-inquiries/{id}/cancel so the actor, time and reason are recorded."
+                "description": "Admin-only status change. Standard orders move from pending to preparing after payment checks, then to fulfilled and delivered; an unfulfillable order may be rejected with a reason. Stock is reserved when preparation begins and released on rejection. Illegal transitions are refused with 409. Customer cancellation uses POST /api/order-inquiries/{id}/cancel."
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Inquiry updated",
+            "description": "Order updated",
             "content": {
               "application/json": {
                 "schema": {
@@ -2760,8 +3010,8 @@
           "Order Inquiries"
         ],
         "operationId": "cancelOrderInquiry",
-        "summary": "Cancel an inquiry (customer-initiated)",
-        "description": "The customer cancelling their own inquiry, or an admin cancelling on their behalf. Only a pending or approved inquiry can be cancelled (409 otherwise); repeating the request is idempotent and returns the original timestamp and reason. Stock is deducted only when the order is fulfilled.",
+        "summary": "Cancel an unpaid order (customer-initiated)",
+        "description": "The customer can cancel their own unpaid order while pending or approved, or an admin can cancel on their behalf. Paid orders need store assistance because refunds are not automated. Repeating cancellation is idempotent. A stock reservation is released when an eligible order is cancelled.",
         "security": [
           {
             "bearerAuth": []
@@ -2801,6 +3051,116 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrderCancellation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/order-inquiries/{id}/delivery-booking": {
+      "put": {
+        "tags": [
+          "Order Inquiries"
+        ],
+        "operationId": "submitDeliveryBooking",
+        "summary": "Record a customer-booked Lalamove delivery",
+        "description": "The customer books with Lalamove directly after the store marks a courier order ready for pickup. INVENTRAK stores the reference and optional Lalamove share link; it does not create, pay for, or track the courier booking and does not change the order status.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "booking_reference"
+                ],
+                "properties": {
+                  "booking_reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "booking_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2000,
+                    "nullable": true,
+                    "description": "Optional HTTPS share link hosted on lalamove.com or one of its subdomains."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Booking reference recorded; order status is unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "delivery_booking"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "delivery_booking": {
+                      "type": "object",
+                      "required": [
+                        "reference",
+                        "booked_at"
+                      ],
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri",
+                          "nullable": true
+                        },
+                        "booked_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -3113,6 +3473,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -3404,7 +3767,7 @@
           "Analytics"
         ],
         "operationId": "getReports",
-        "summary": "Printable management report: daily sales, stock by location, order status, low stock, movers (admin only)",
+        "summary": "Printable management report: daily sales, stock by location, order status, low stock and movers (Owner or Super Admin only)",
         "security": [
           {
             "bearerAuth": []
@@ -3504,8 +3867,8 @@
           "Sales"
         ],
         "operationId": "createSale",
-        "summary": "Record a counter / walk-in sale: decrements stock, consumes the FEFO lot, audits",
-        "description": "The physical-store path. Writes the revenue row, decrements stock at the given location, consumes the expiring-first (FEFO) lot, refreshes the low-stock alert and writes a `sale.recorded` audit entry - all through the same helpers a staff stock-out uses, so the two cannot drift. Refuses with 409 rather than driving stock negative. Returns the consumption manifest so the till can show the customer which batch left.",
+        "summary": "Record an idempotent counter / walk-in sale",
+        "description": "Records a sale, converts an optional entered quantity into the product unit, moves stock at the specified location, and returns the consumed batch manifest. A required idempotency_key makes safe retries return the original result without charging or decrementing stock twice.",
         "security": [
           {
             "bearerAuth": []
@@ -3522,6 +3885,9 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "The original sale result returned for a safe idempotent retry"
+          },
           "201": {
             "description": "Sale recorded; stock moved at that location",
             "content": {
@@ -3544,6 +3910,22 @@
                     "total": {
                       "type": "number"
                     },
+                    "quantity": {
+                      "type": "number",
+                      "description": "Quantity converted to the product's configured unit"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "entered_quantity": {
+                      "type": "number"
+                    },
+                    "entered_unit": {
+                      "type": "string"
+                    },
+                    "idempotent_replay": {
+                      "type": "boolean"
+                    },
                     "sale_id": {
                       "type": "integer"
                     },
@@ -3559,7 +3941,7 @@
                     },
                     "lots_consumed": {
                       "type": "array",
-                      "description": "Which batches actually left the shelf, in FEFO order (soonest expiry first). Entries with lot_id null are units that sat on the shelf with no covering lot.",
+                      "description": "Which batches left the shelf in the configured allocation order (FEFO by default, FIFO when selected). Entries with lot_id null are units without a covering lot.",
                       "items": {
                         "type": "object",
                         "required": [
@@ -3742,8 +4124,8 @@
         "tags": [
           "Users"
         ],
-        "summary": "Get runtime system settings (admin tier â€” read-only)",
-        "description": "Returns the live runtime configuration: demo-account gate, default FSN window, low-stock multiplier, and session token lifetime. Readable by the admin tier; changes only via PUT (Owner/Super Admin).",
+        "summary": "Get runtime system settings (Owner or Super Admin only)",
+        "description": "Returns live runtime settings plus configurable inventory-planning assumptions for EOQ, reorder point, safety stock, ABC classes, and batch allocation. Readable and writable by Owner and Super Admin accounts.",
         "security": [
           {
             "bearerAuth": []
@@ -4103,7 +4485,7 @@
           "Stock Movements"
         ],
         "operationId": "createStockMovement",
-        "summary": "Record a stock movement (FIFO-aware)",
+        "summary": "Record a stock movement using configured FEFO/FIFO allocation",
         "security": [
           {
             "bearerAuth": []
@@ -4125,7 +4507,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Message"
+                  "$ref": "#/components/schemas/StockMovementResult"
                 }
               }
             }
@@ -4627,6 +5009,605 @@
           }
         }
       }
+    },
+    "/api/order-inquiries/policy": {
+      "get": {
+        "tags": [
+          "Order Inquiries"
+        ],
+        "operationId": "getOrderInquiryPolicy",
+        "summary": "Get active order terms and demo policy",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active terms and (when enabled) Sylver demo rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "demo_company_rules": {
+                      "type": "boolean"
+                    },
+                    "credit_eligible": {
+                      "type": "boolean",
+                      "description": "True only in the demo when the authenticated account matches a pre-existing customer record. Staff approval is still required per order."
+                    },
+                    "terms_version": {
+                      "type": "string"
+                    },
+                    "terms": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "discount_threshold": {
+                      "type": "number"
+                    },
+                    "discount_rate": {
+                      "type": "number"
+                    },
+                    "pickup": {
+                      "type": "object",
+                      "properties": {
+                        "business": {
+                          "type": "string"
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "string"
+                        },
+                        "hours": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "delivery_areas": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "payment_methods": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/order-inquiries/{id}/payment-proof": {
+      "get": {
+        "tags": [
+          "Order Inquiries"
+        ],
+        "operationId": "getInquiryPaymentProof",
+        "summary": "Read a payment receipt image",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "record_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped receipt image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "payment_record_id": {
+                      "type": "string"
+                    },
+                    "proof_data": {
+                      "type": "string",
+                      "maxLength": 900100,
+                      "description": "Base64 image data URL; PNG, JPEG, or WebP up to 650 KB decoded."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/order-inquiries/{id}/change-request": {
+      "post": {
+        "tags": [
+          "Order Inquiries"
+        ],
+        "operationId": "createInquiryChangeRequest",
+        "summary": "Request an order change (Sylver demo only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Request recorded for staff review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "change_request": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "requested_at": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Order Inquiries"
+        ],
+        "operationId": "reviewInquiryChangeRequest",
+        "summary": "Record a staff decision on a change request (Sylver demo only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accepted",
+                      "declined"
+                    ]
+                  },
+                  "response": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request decision recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/order-inquiries/{id}/return-requests": {
+      "post": {
+        "tags": [
+          "Order Inquiries"
+        ],
+        "operationId": "createInquiryReturnRequest",
+        "summary": "Report an item issue within 24 hours of delivery (Sylver demo only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "incorrect",
+                      "damaged",
+                      "defective",
+                      "discrepancy"
+                    ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "proof_data": {
+                    "type": "string",
+                    "maxLength": 900100,
+                    "description": "Base64 image data URL; PNG, JPEG, or WebP up to 650 KB decoded."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Return report submitted for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "return_request": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "requested_at": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/order-inquiries/{id}/return-proof": {
+      "get": {
+        "tags": [
+          "Order Inquiries"
+        ],
+        "operationId": "getInquiryReturnProof",
+        "summary": "Read a return photo",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped return photo evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "return_request_id": {
+                      "type": "string"
+                    },
+                    "proof_data": {
+                      "type": "string",
+                      "maxLength": 900100,
+                      "description": "Base64 image data URL; PNG, JPEG, or WebP up to 650 KB decoded."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/order-inquiries/{id}/return-requests/{requestId}": {
+      "put": {
+        "tags": [
+          "Order Inquiries"
+        ],
+        "operationId": "reviewInquiryReturnRequest",
+        "summary": "Review a return and record a demo refund decision (Sylver demo only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "declined"
+                    ]
+                  },
+                  "refund_amount": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "refund_method": {
+                    "type": "string",
+                    "enum": [
+                      "bank_transfer",
+                      "original_method"
+                    ]
+                  },
+                  "response": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Return decision recorded; no money is transferred in the demo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4885,12 +5866,14 @@
         "properties": {
           "error": {
             "type": "string",
-            "description": "Human-readable explanation: staff accounts are mobile-only"
+            "description": "Human-readable explanation for the portal restriction."
           },
           "code": {
             "type": "string",
             "enum": [
-              "portal_mobile_only"
+              "portal_mobile_only",
+              "staff_app_exclusive",
+              "customer_app_exclusive"
             ]
           }
         }
@@ -4912,9 +5895,10 @@
             "type": "string",
             "enum": [
               "admin",
-              "staff"
+              "staff",
+              "customer"
             ],
-            "description": "Portal flag identifying which app is signing in. portal=admin (web admin): mobile-only roles (Inventory Staff) are refused with 403 portal_mobile_only. portal=staff (dedicated staff app): only Inventory Staff is admitted â€” admins/owners are refused with 403 staff_app_exclusive. Omitted by the customer app."
+            "description": "Portal flag identifying which app is signing in. portal=admin (web admin) refuses Inventory Staff with 403 portal_mobile_only. portal=staff (dedicated staff app) admits only Inventory Staff and refuses others with 403 staff_app_exclusive. portal=customer (customer app) refuses Inventory Staff with 403 customer_app_exclusive. Omitted portal values default to customer, so older customer clients cannot open staff sessions."
           }
         }
       },
@@ -5376,6 +6360,38 @@
           }
         }
       },
+      "StockMovementResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "quantity",
+          "unit",
+          "entered_quantity",
+          "entered_unit",
+          "message"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity converted to the product's configured unit."
+          },
+          "unit": {
+            "type": "string"
+          },
+          "entered_quantity": {
+            "type": "number"
+          },
+          "entered_unit": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "PromoteRequest": {
         "type": "object",
         "required": [
@@ -5608,6 +6624,11 @@
             "type": "number",
             "minimum": 0.01
           },
+          "qty_unit": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Optional entered unit; converted to the product's configured base unit before movement."
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -5726,7 +6747,7 @@
           "expiry_date": {
             "type": "string",
             "nullable": true,
-            "description": "FEFO expiry date (ISO). null = non-perishable lot, consumed in pure FIFO order."
+            "description": "Expiry date (ISO). null = non-perishable lot; FEFO places dated lots first while FIFO orders by received_at."
           }
         }
       },
@@ -5760,6 +6781,48 @@
             "minimum": 1,
             "maximum": 365,
             "description": "How long a shelf count stays fresh before that shelf is due to be walked again, in days. A shelf counts as re-counted only when EVERY line stocked on it is inside this window."
+          },
+          "eoq_ordering_cost": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000000,
+            "description": "Demo default is PHP 50; configure with Sylver's actual ordering cost."
+          },
+          "eoq_annual_holding_rate": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 5,
+            "description": "Annual holding cost as a fraction of product unit cost."
+          },
+          "reorder_lead_time_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "safety_stock_z_score": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 4,
+            "description": "Service factor multiplied by daily demand standard deviation and square root of lead time."
+          },
+          "abc_a_threshold_percent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "abc_b_threshold_percent": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 100,
+            "description": "Must be greater than abc_a_threshold_percent."
+          },
+          "lot_allocation_policy": {
+            "type": "string",
+            "enum": [
+              "FEFO",
+              "FIFO"
+            ],
+            "description": "FEFO prioritizes earliest expiry; FIFO prioritizes earliest received_at."
           }
         }
       },
@@ -5789,6 +6852,43 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 365
+          },
+          "eoq_ordering_cost": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000000
+          },
+          "eoq_annual_holding_rate": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 5
+          },
+          "reorder_lead_time_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "safety_stock_z_score": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 4
+          },
+          "abc_a_threshold_percent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "abc_b_threshold_percent": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 100
+          },
+          "lot_allocation_policy": {
+            "type": "string",
+            "enum": [
+              "FEFO",
+              "FIFO"
+            ]
           }
         }
       },
@@ -6331,11 +7431,8 @@
           },
           "terms_version": {
             "type": "string",
-            "maxLength": 40,
-            "enum": [
-              "2026-10-21-v1"
-            ],
-            "description": "Must match the current terms version shown at checkout."
+            "maxLength": 60,
+            "description": "Must match the current terms version returned by GET /api/order-inquiries/policy."
           },
           "delivery_address": {
             "type": "string",
@@ -6349,18 +7446,21 @@
               "courier"
             ],
             "default": "pickup",
-            "description": "How the customer wants to receive the order. A PREFERENCE, not a courier booking — nothing here calls a courier API or promises a delivery window. Courier requires delivery_address."
+            "description": "How the customer wants to receive the order. Courier requires delivery_address; after the store marks the order ready, the customer can book Lalamove directly. This field itself does not book a courier or promise a delivery window."
           },
           "payment_method": {
             "type": "string",
             "enum": [
               "cod",
+              "cash",
               "gcash",
+              "qrph",
+              "bank_transfer",
               "card",
               "other"
             ],
             "default": "cod",
-            "description": "Payment method chosen at checkout"
+            "description": "The demo accepts its labelled manual payment options. Production QR Ph is a PayMongo hosted checkout and currently supports pickup orders; COD and legacy GCash/other methods remain accepted where configured."
           },
           "products": {
             "type": "array",
@@ -6418,7 +7518,8 @@
                 }
               ]
             },
-            "description": "Ordered lines: legacy strings (\"Widget x2\") or structured objects with prices"
+            "description": "Up to 500 lines. In the Sylver demo, quantities must be available in stock and prices are taken from the server catalog.",
+            "maxItems": 500
           },
           "estimated_cost": {
             "type": "number"
@@ -6550,6 +7651,23 @@
             "type": "string",
             "nullable": true
           },
+          "delivery_booking_reference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Customer-submitted Lalamove booking reference; it does not mean the courier has collected the order."
+          },
+          "delivery_booking_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Optional HTTPS Lalamove share link submitted by the customer."
+          },
+          "delivery_booked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the customer submitted the Lalamove booking details."
+          },
           "fulfillment_method": {
             "type": "string",
             "enum": [
@@ -6563,27 +7681,35 @@
             "type": "string",
             "enum": [
               "cod",
+              "cash",
               "gcash",
+              "qrph",
+              "bank_transfer",
               "card",
-              "other"
+              "other",
+              "credit"
             ],
-            "default": "cod"
+            "default": "cod",
+            "description": "QR Ph is processed through PayMongo and verified automatically by webhook; credit remains demo-only and available only to existing customer accounts after staff approval."
           },
           "payment_status": {
             "type": "string",
             "enum": [
               "unpaid",
               "pending_verification",
+              "partial",
               "paid",
-              "failed"
+              "failed",
+              "credit_pending",
+              "credit_approved"
             ],
             "default": "unpaid",
-            "description": "GCash/card payment state (COD inquiries stay unpaid)"
+            "description": "Payment, receipt-review, or existing-credit approval state. Credit is demo-only."
           },
           "payment_reference": {
             "type": "string",
             "nullable": true,
-            "description": "GCash-style payment reference code"
+            "description": "PayMongo checkout reference for QR Ph, or the legacy manual payment reference."
           },
           "payment_customer_reference": {
             "type": "string",
@@ -6608,7 +7734,7 @@
           "fulfillment_location_id": {
             "type": "integer",
             "nullable": true,
-            "description": "Stock location used when the order was fulfilled."
+            "description": "Stock location used when the entire order was fulfilled from one location; null when stock was allocated across multiple locations. Per-location movements remain in the stock ledger."
           },
           "inventory_committed_at": {
             "type": "string",
@@ -6618,7 +7744,7 @@
           "payment_url": {
             "type": "string",
             "nullable": true,
-            "description": "PayMongo checkout URL (real gateway) when configured"
+            "description": "PayMongo-hosted single-use QR Ph checkout URL for a configured production order."
           },
           "payment_qr": {
             "type": "string",
@@ -6628,7 +7754,7 @@
           "payment_provider": {
             "type": "string",
             "nullable": true,
-            "description": "paymongo | demo"
+            "description": "paymongo for hosted QR Ph; demo_manual or demo_card for labelled demo flows."
           },
           "user_id": {
             "type": "integer",
@@ -6638,18 +7764,20 @@
           "status_history": {
             "type": "string",
             "nullable": true,
-            "description": "JSON array of { status, at } progress events (Placed -> Approved -> Delivered)"
+            "description": "JSON array of { status, at } progress events (Placed -> Preparing -> Fulfilled -> Delivered)"
           },
           "status": {
             "type": "string",
             "enum": [
               "pending",
               "approved",
+              "preparing",
               "rejected",
               "fulfilled",
               "delivered",
               "cancelled"
-            ]
+            ],
+            "description": "Preparing is available for standard and demo orders; it records when staff start packing."
           },
           "rejection_reason": {
             "type": "string",
@@ -6726,6 +7854,55 @@
               ]
             },
             "description": "Parsed line items with per-line prices (unit_price, original_price, subtotal)"
+          },
+          "inventory_reserved_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When stock was held for a confirmed demo order."
+          },
+          "reservation_details": {
+            "type": "string",
+            "nullable": true,
+            "description": "JSON stock allocation and lot manifest for a demo reservation."
+          },
+          "sale_committed_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When delivery was recorded and the demo sale ledger was written."
+          },
+          "bulk_discount_amount": {
+            "type": "number",
+            "description": "Demo-only discount for qualifying syrup and sauce products."
+          },
+          "bulk_discount_eligible_subtotal": {
+            "type": "number",
+            "description": "Demo-only combined syrup/sauce subtotal before discount."
+          },
+          "delivery_fee": {
+            "type": "number",
+            "description": "Optional delivery charge added to the order total. Customer-booked Lalamove fees are paid directly to the courier and are not included here."
+          },
+          "delivery_schedule": {
+            "type": "string",
+            "nullable": true,
+            "description": "Optional store-confirmed delivery schedule. Customer-booked Lalamove timing is arranged separately by the customer."
+          },
+          "payment_records": {
+            "type": "string",
+            "description": "JSON array of payment proof and verification records; proof images are omitted from order lists, with proof_available indicating whether a receipt image can be opened."
+          },
+          "amount_paid": {
+            "type": "number",
+            "description": "Total verified payment amount."
+          },
+          "return_requests": {
+            "type": "string",
+            "description": "JSON array of return reports and demo refund decisions; proof images are omitted from order lists."
+          },
+          "change_request": {
+            "type": "string",
+            "nullable": true,
+            "description": "JSON customer change request and staff decision."
           }
         }
       },
@@ -6749,7 +7926,7 @@
           },
           "payment": {
             "type": "object",
-            "description": "Payment step for GCash/card checkout (present when payment_method is gcash or card)",
+            "description": "Payment details. Production QR Ph returns a PayMongo-hosted checkout URL; the Sylver demo retains its manual GCash/bank-transfer proof and simulated card steps.",
             "required": [
               "payment_method",
               "payment_status",
@@ -6776,8 +7953,19 @@
               "payment_provider": {
                 "type": "string",
                 "nullable": true
+              },
+              "amount_due": {
+                "type": "number"
               }
             }
+          },
+          "estimated_cost": {
+            "type": "number",
+            "description": "Server-priced order subtotal after any eligible demo discount."
+          },
+          "bulk_discount_amount": {
+            "type": "number",
+            "description": "Demo-only discount amount."
           }
         }
       },
@@ -6789,18 +7977,51 @@
             "enum": [
               "paid",
               "unpaid",
-              "failed"
-            ]
+              "failed",
+              "credit_approved"
+            ],
+            "description": "Admin may approve an existing customer credit arrangement only after confirming the order."
+          },
+          "allow_partial": {
+            "type": "boolean",
+            "description": "Admin-only approval for a deposit or split payment. Must be approved before the customer submits a partial amount."
+          },
+          "receipt_method": {
+            "type": "string",
+            "enum": [
+              "gcash",
+              "bank_transfer"
+            ],
+            "description": "Receipt channel used to settle an approved existing credit order."
           },
           "customer_reference": {
             "type": "string",
             "minLength": 5,
             "maxLength": 100,
-            "description": "GCash receipt reference submitted by the customer. It moves the payment to pending_verification; it does not mark it paid."
+            "description": "GCash or bank-transfer reference submitted by the customer; payment remains pending until staff verifies it."
           },
           "demo_card_confirmed": {
             "type": "boolean",
             "description": "Completes the explicit demo card transaction. No charge or card data is collected."
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "description": "Partial payment amount for demo GCash/bank-transfer proof, or a cash amount recorded by staff."
+          },
+          "payment_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Date shown on the payment receipt."
+          },
+          "proof_data": {
+            "type": "string",
+            "maxLength": 900100,
+            "description": "Base64 image data URL; PNG, JPEG, or WebP up to 650 KB decoded."
+          },
+          "payment_record_id": {
+            "type": "string",
+            "description": "The specific pending manual payment record staff is reviewing."
           }
         }
       },
@@ -6810,6 +8031,8 @@
           "productId",
           "productName",
           "eoq",
+          "ROP",
+          "safetyStock",
           "annualDemand",
           "turnoverRatio"
         ],
@@ -6821,6 +8044,12 @@
             "type": "string"
           },
           "eoq": {
+            "type": "number"
+          },
+          "ROP": {
+            "type": "number"
+          },
+          "safetyStock": {
             "type": "number"
           },
           "annualDemand": {
@@ -6852,6 +8081,9 @@
           "annualQty": {
             "type": "number"
           },
+          "cumulativePercent": {
+            "type": "number"
+          },
           "classification": {
             "type": "string",
             "enum": [
@@ -6869,8 +8101,12 @@
           "ROP",
           "safetyStock",
           "annualDemand",
+          "averageDailyDemand",
+          "dailyDemandStdDev",
+          "demandHistoryDays",
           "turnoverRatio",
-          "avgInventory"
+          "avgInventory",
+          "assumptions"
         ],
         "properties": {
           "EOQ": {
@@ -6890,6 +8126,38 @@
           },
           "avgInventory": {
             "type": "number"
+          },
+          "averageDailyDemand": {
+            "type": "number"
+          },
+          "dailyDemandStdDev": {
+            "type": "number"
+          },
+          "demandHistoryDays": {
+            "type": "integer"
+          },
+          "assumptions": {
+            "type": "object",
+            "required": [
+              "orderingCost",
+              "annualHoldingRate",
+              "leadTimeDays",
+              "serviceLevelZScore"
+            ],
+            "properties": {
+              "orderingCost": {
+                "type": "number"
+              },
+              "annualHoldingRate": {
+                "type": "number"
+              },
+              "leadTimeDays": {
+                "type": "integer"
+              },
+              "serviceLevelZScore": {
+                "type": "number"
+              }
+            }
           }
         }
       },
@@ -7104,12 +8372,15 @@
           },
           "orderStatusSummary": {
             "type": "object",
-            "description": "Inquiry counts per status",
+            "description": "Order counts per status",
             "properties": {
               "pending": {
                 "type": "integer"
               },
               "approved": {
+                "type": "integer"
+              },
+              "preparing": {
                 "type": "integer"
               },
               "rejected": {
@@ -7119,6 +8390,9 @@
                 "type": "integer"
               },
               "delivered": {
+                "type": "integer"
+              },
+              "cancelled": {
                 "type": "integer"
               }
             }
@@ -7133,12 +8407,15 @@
           },
           "orderStatusCounts": {
             "type": "object",
-            "description": "Alias of orderStatusSummary â€” inquiry counts per status",
+            "description": "Alias of orderStatusSummary — order counts per status",
             "properties": {
               "pending": {
                 "type": "integer"
               },
               "approved": {
+                "type": "integer"
+              },
+              "preparing": {
                 "type": "integer"
               },
               "rejected": {
@@ -7148,6 +8425,9 @@
                 "type": "integer"
               },
               "delivered": {
+                "type": "integer"
+              },
+              "cancelled": {
                 "type": "integer"
               }
             }
@@ -7215,7 +8495,8 @@
         "required": [
           "product_id",
           "qty",
-          "location_id"
+          "location_id",
+          "idempotency_key"
         ],
         "properties": {
           "product_id": {
@@ -7226,13 +8507,24 @@
             "type": "number",
             "minimum": 0.01
           },
+          "qty_unit": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Optional entered unit; converted to the product's configured unit before pricing and stock deduction."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "description": "Unique per intended sale; reuse the same value when retrying after a network error."
+          },
           "customer_name": {
             "type": "string"
           },
           "location_id": {
             "type": "integer",
             "minimum": 1,
-            "description": "Which shelf or stockroom the goods left from. Required: it decides which FEFO lot is consumed and which low-stock alert fires."
+            "description": "Which shelf or stockroom the goods left from. Required: it decides which configured allocation lot is consumed and which low-stock alert fires."
           }
         }
       },
@@ -7316,6 +8608,14 @@
           "idToken": {
             "type": "string",
             "description": "Google ID token from the OAuth sign-in flow"
+          },
+          "portal": {
+            "type": "string",
+            "enum": [
+              "customer"
+            ],
+            "default": "customer",
+            "description": "Defaults to customer and refuses Inventory Staff accounts from the customer app."
           }
         }
       },
