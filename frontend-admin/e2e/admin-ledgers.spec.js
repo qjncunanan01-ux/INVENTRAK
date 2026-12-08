@@ -26,15 +26,26 @@ async function adminAuth(page) {
   return { Authorization: `Bearer ${token}` };
 }
 
-async function loginAsAdmin(page) {
+async function loginAs(page, fillLabel) {
   await page.goto('/');
   await page.evaluate(() => sessionStorage.clear());
   await page.goto('/');
   await page.waitForSelector("text=Sylver's Admin", { timeout: 15_000 });
-  await page.getByRole('button', { name: /fill admin/i }).click();
+  await page.getByRole('button', { name: new RegExp(`fill ${fillLabel}`, 'i') }).click();
   await page.getByRole('button', { name: /login/i }).click();
   await page.waitForURL('**/', { timeout: 15_000 });
   await expect(page.getByText('Admin Dashboard')).toBeVisible();
+}
+
+async function loginAsAdmin(page) {
+  await loginAs(page, 'admin');
+}
+
+// Backup & Restore is MANAGEMENT_TIER (owner / super_admin) in App.jsx, and
+// the sidebar hides the link from an admin. The backup tests therefore sign in
+// as the demo owner; every other ledger stays on the admin account.
+async function loginAsOwner(page) {
+  await loginAs(page, 'owner');
 }
 
 // Sidebar entries are opened the way a user opens them: a nav item whose route
@@ -121,6 +132,7 @@ test.describe('Admin ledgers', () => {
   });
 
   test('backup page reports the live driver and can download a snapshot', async ({ page }) => {
+    await loginAsOwner(page);
     await openLedger(page, 'Backup & Restore', /database backup and recovery/i);
 
     // The driver chip comes from GET /api/meta, so it proves the page reached
@@ -147,6 +159,7 @@ test.describe('Admin ledgers', () => {
   });
 
   test('the restore control refuses a file that is not a snapshot', async ({ page }) => {
+    await loginAsOwner(page);
     await openLedger(page, 'Backup & Restore', /database backup and recovery/i);
 
     // A non-snapshot file must be rejected in the browser before any upload, so

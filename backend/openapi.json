@@ -2381,6 +2381,20 @@
                         }
                       }
                     },
+                    "apps": {
+                      "type": "object",
+                      "description": "Latest shipped phone-app versions, read from each app.json at boot. A client compares these with its bundled version to tell the user an update exists. Null means that app.json was not present on the server.",
+                      "properties": {
+                        "customer": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "staff": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    },
                     "time": {
                       "type": "string",
                       "format": "date-time"

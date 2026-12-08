@@ -67,9 +67,15 @@ python scripts/patch-gradle-signing.py
 if [ ! -f android/local.properties ]; then
   echo "sdk.dir=C:/Users/Jico/AppData/Local/Android/Sdk" > android/local.properties
 fi
+GRADLE_FLAGS=(assembleRelease --no-daemon --max-workers=2)
+if [ "${INVENTRAK_SHRINK:-0}" = "1" ]; then
+  echo "== R8 minify + resource shrinking ENABLED (unverified on device) =="
+  GRADLE_FLAGS+=(-Pandroid.enableMinifyInReleaseBuilds=true -Pandroid.enableShrinkResourcesInReleaseBuilds=true)
+fi
+
 echo "== gradle assembleRelease (10-40 min on first run) =="
 cd android
-ORG_GRADLE_JVM="-Xmx4g -XX:MaxMetaspaceSize=1g" ./gradlew.bat assembleRelease --no-daemon --max-workers=2
+ORG_GRADLE_JVM="-Xmx4g -XX:MaxMetaspaceSize=1g" ./gradlew.bat "${GRADLE_FLAGS[@]}"
 
 # 4) Publish the APK to the project root.
 cp app/build/outputs/apk/release/app-release.apk ../INVENTRAK-production.apk

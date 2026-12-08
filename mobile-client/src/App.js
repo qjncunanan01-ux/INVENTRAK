@@ -23,7 +23,7 @@ import CartScreen from './screens/cart/CartScreen';
 import DemoPolicyScreen from './screens/account/DemoPolicyScreen';
 import { DEMO_POLICY_PREVIEW_ENABLED } from './demo-features';
 import { CartProvider, useCart } from './cart-context';
-import { setSessionDetails, setSessionUsername, setToken, useSessionUsername, wakeBackend } from './api';
+import { fetchNewerShippedVersion, setSessionDetails, setSessionUsername, setToken, useSessionUsername, wakeBackend } from './api';
 import { Toaster } from './toast';
 import { ThemeProvider, useThemeColors } from './theme-context';
 
@@ -150,6 +150,16 @@ function AppShell() {
   // lands on an awake instance instead of timing out.
   useEffect(() => {
     wakeBackend();
+  }, []);
+
+  // One notice when a newer customer build has shipped, so a release needs no
+  // message to testers. Root shell, so the effect lives for the app's lifetime.
+  useEffect(() => {
+    fetchNewerShippedVersion().then((latest) => {
+      if (latest) {
+        Alert.alert('Update available', `A newer customer app (v${latest}) is available. Ask for the new APK to update.`);
+      }
+    });
   }, []);
 
   // Web only: the Google OAuth relay returns with the session token in the

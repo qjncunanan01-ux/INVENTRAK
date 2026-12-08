@@ -63,7 +63,23 @@ BT="$LOCALAPPDATA/Android/Sdk/build-tools/36.1.0"
 
 ## Staff app
 
-The same approach works for `staff-client` if EAS is ever unavailable: copy
-`scripts/local-release-build.sh` there, adjust the keystore path/passwords
-(ideally to a *different* keystore), and note that a locally-signed staff APK
-also needs the one-time uninstall of the EAS-installed app.
+`staff-client` has its own script: `bash scripts/local-release-build.sh`
+(output `staff-client/INVENTRAK-staff.apk`). It uses a **separate** keystore
+(`.keystore/inventrak-staff-release.jks`), and a locally-signed staff APK also
+needs the one-time uninstall of the EAS-installed app.
+
+## Keystore escrow
+
+Both keystores live only in this working copy and are git-ignored. An encrypted
+archive of both (plus their `credentials.env`) is kept off-machine in
+`OneDrive/INVENTRAK-release-keys/`; the README beside it has the restore
+command, and the escrow passphrase is held only in the owner's password
+manager — never in that folder. Add a USB or second cloud copy, and re-run the
+escrow step after any keystore change.
+
+## Smaller APKs
+
+`INVENTRAK_SHRINK=1 bash scripts/local-release-build.sh` turns on R8
+minification and resource shrinking. It measurably reduces the APK, but it is
+not yet verified on a device: build once without it, then test a shrunk build
+on a phone before shipping it.

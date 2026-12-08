@@ -10,6 +10,7 @@
 // typed endpoint functions (login, listProducts, ...) are also exported.
 import { useEffect, useState } from 'react';
 import { Platform, NativeModules } from 'react-native';
+import Constants from 'expo-constants';
 import { createApiClient } from './api.generated';
 
 // In dev, Metro serves the JS bundle from the same machine that runs the
@@ -262,6 +263,29 @@ export function wakeBackend() {
     });
   };
   tryWake(0);
+}
+
+// The version /api/meta advertises for this app (read from app.json server-
+// side), returned only when it is NEWER than the installed build. Null on any
+// failure — an update notice must never break or delay boot.
+export async function fetchNewerShippedVersion() {
+  try {
+    const res = await fetch(`${currentBaseUrl}/api/meta`);
+    if (!res.ok) return null;
+    const meta = await res.json();
+    const latest = meta && meta.apps && meta.apps.customer;
+    const current = Constants.expoConfig && Constants.expoConfig.version;
+    if (!latest || !current) return null;
+    // Compare numerically so 1.3.10 is newer than 1.3.9.
+    const a = String(latest).split('.').map((n) => parseInt(n, 10) || 0);
+    const b = String(current).split('.').map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0) ? latest : null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

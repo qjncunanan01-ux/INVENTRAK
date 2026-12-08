@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -11,7 +11,7 @@ import CountScreen from './screens/count/CountScreen';
 import StocktakeScreen from './screens/stocktake/StocktakeScreen';
 import RequestsScreen from './screens/requests/RequestsScreen';
 import AccountScreen from './screens/account/AccountScreen';
-import { isSessionInvalidated, useSession, useSessionHydrated, wakeBackend } from './api';
+import { fetchNewerShippedVersion, isSessionInvalidated, useSession, useSessionHydrated, wakeBackend } from './api';
 import { ThemeProvider, useThemeColors } from './theme-context';
 
 const RootStack = createNativeStackNavigator();
@@ -96,6 +96,17 @@ function AppShell() {
   // request of a shift doesn't die to a 30-60s cold start.
   useEffect(() => {
     wakeBackend();
+  }, []);
+
+  // One notice when a newer staff build has shipped, so a release needs no
+  // message to the warehouse team. Root shell, so the effect lives for the
+  // app's lifetime.
+  useEffect(() => {
+    fetchNewerShippedVersion().then((latest) => {
+      if (latest) {
+        Alert.alert('Update available', `A newer staff app (v${latest}) is available. Ask for the new APK to update.`);
+      }
+    });
   }, []);
 
   if (!hydrated) {

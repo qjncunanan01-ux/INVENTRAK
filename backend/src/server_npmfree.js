@@ -1693,6 +1693,8 @@ const server = http.createServer((req, res) => {
       // grades against, so the client never hardcodes a number the server can
       // be told to change.
       costing: { target_margin_percent: targetMarginPercent() },
+      // Mirrors routes/meta.js: shipped app versions, read from app.json.
+      apps: require('./app-versions'),
       time: new Date().toISOString(),
     });
   }

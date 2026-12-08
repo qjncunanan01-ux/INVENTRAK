@@ -158,7 +158,9 @@ jobs:
         run: REACT_APP_API_BASE_URL=http://localhost:4001 npm run build
 
       - name: Run Playwright E2E tests
-        run: npx vite preview --port 4173 & sleep 3 && npx playwright test e2e/admin-login.spec.js e2e/order-flow.spec.js --reporter=list
+        # admin-ledgers covers the ledger pages and the backup role tier; the
+        # visual spec stays out because its baselines are git-ignored.
+        run: npx vite preview --port 4173 & sleep 3 && npx playwright test e2e/admin-login.spec.js e2e/order-flow.spec.js e2e/admin-ledgers.spec.js --reporter=list
         env:
           CI: true
 

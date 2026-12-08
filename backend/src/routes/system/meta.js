@@ -3,6 +3,7 @@ const router = express.Router();
 const { remoteStatus } = require('../../audit');
 const { status: backupStatus } = require('../../governance/backup-remote');
 const { targetMarginPercent } = require('../../insights/costing');
+const appVersions = require('../../app-versions');
 
 // GET /api/meta — public build/driver identity (no auth: nothing sensitive).
 //
@@ -49,6 +50,9 @@ router.get('/meta', (req, res) => {
     costing: {
       target_margin_percent: targetMarginPercent(),
     },
+    // Latest shipped app versions (from each app.json), so an installed app
+    // can say "an update exists" without anyone messaging testers.
+    apps: appVersions,
     time: new Date().toISOString(),
   });
 });

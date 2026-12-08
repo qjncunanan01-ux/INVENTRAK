@@ -66,6 +66,12 @@ export default function CountCard({ focus, onClear }) {
         setBestBeforeErr('Use a real date in YYYY-MM-DD format (e.g. 2027-03-15).');
         return;
       }
+      // The server refuses a past best-before (shared expiry guard), so say so
+      // here instead of letting the user submit and read a 400.
+      if (bb < new Date().toISOString().slice(0, 10)) {
+        setBestBeforeErr('That date is in the past — the server will refuse it. Enter the date on the label.');
+        return;
+      }
       expiry = bb;
     }
     setBestBeforeErr('');
