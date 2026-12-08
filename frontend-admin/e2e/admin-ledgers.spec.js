@@ -136,8 +136,12 @@ test.describe('Admin ledgers', () => {
     await openLedger(page, 'Backup & Restore', /database backup and recovery/i);
 
     // The driver chip comes from GET /api/meta, so it proves the page reached
-    // the API rather than rendering its fallback.
-    await expect(page.getByText(/this server: sqlite driver/i)).toBeVisible({ timeout: 10_000 });
+    // the API rather than rendering its fallback. Which driver it names is the
+    // deployment's business: CI runs the npm-free server on its JSON driver,
+    // this machine runs SQLite, production runs Supabase — hardcoding one made
+    // this test pass locally and fail in CI.
+    const meta = await (await page.request.get(`${API}/api/meta`)).json();
+    await expect(page.getByText(new RegExp(`this server: ${meta.driver} driver`, 'i'))).toBeVisible({ timeout: 10_000 });
 
     // Downloading a snapshot is the whole point of the page: assert the browser
     // really receives a file, and that it is the snapshot envelope.
@@ -152,7 +156,7 @@ test.describe('Admin ledgers', () => {
     const snapshot = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     expect(snapshot.format).toBe('inventrak-backup');
     expect(snapshot.version).toBe(1);
-    expect(snapshot.driver).toBe('sqlite');
+    expect(snapshot.driver).toBe(meta.driver);
     expect(Object.keys(snapshot.tables).length).toBeGreaterThan(5);
     expect(snapshot.tables.products.length).toBeGreaterThan(0);
     await expect(page.getByText(/snapshot downloaded/i)).toBeVisible({ timeout: 10_000 });

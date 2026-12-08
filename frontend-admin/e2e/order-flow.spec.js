@@ -35,7 +35,7 @@ const navLink = (page, name) =>
 // the money surfaces.
 async function loginAsStaff(page) {
   const res = await page.request.post(`${API_BASE}/api/auth/login`, {
-    data: { username: 'staff', password: 'staff123' },
+    data: { username: 'staff', password: 'staff123', portal: 'staff' },
   });
   expect(res.ok(), `staff login failed with ${res.status()}`).toBeTruthy();
   const { token } = await res.json();
@@ -62,11 +62,12 @@ test.describe('Dashboard Smoke Test', () => {
     await expect(page.getByRole('button', { name: /sales this month/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /total sales/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /customers served/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /order status/i })).toBeVisible();
+    // The "Order Status" KPI is now "Orders to Process" (it counts pending
+    // inquiries); the old label has not existed since the dashboard rewrite.
+    await expect(page.getByRole('button', { name: /orders to process/i })).toBeVisible();
 
     // Activity cards
     await expect(page.getByRole('button', { name: /transactions this month/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /pending inquiries/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /stock movements/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /active alerts/i })).toBeVisible();
 
@@ -125,8 +126,13 @@ test.describe('Navigation & Role-Based Access', () => {
     await expect(navLink(page, /stock levels/i)).toBeVisible();
     await expect(navLink(page, /stock movement/i)).toBeVisible();
     await expect(navLink(page, /products/i)).toBeVisible();
-    await expect(navLink(page, /order inquiries/i)).toBeVisible();
+    await expect(navLink(page, /^orders$/i)).toBeVisible();
     await expect(navLink(page, /approvals/i)).toBeVisible();
+    // The Account group (Accounts & Permissions, Security) starts collapsed for
+    // owner/super admin by design, so its links are not in the DOM until the
+    // group is opened — asserting them without opening it tested the default
+    // collapse state, not whether the section exists.
+    await page.getByRole('button', { name: /^account/i }).click();
     await expect(navLink(page, /security/i)).toBeVisible();
   });
 
@@ -251,11 +257,12 @@ test.describe('Products Page', () => {
 test.describe('Order Inquiries Page', () => {
   test('order inquiries page loads for admin', async ({ page }) => {
     await loginAsAdmin(page);
-    await navLink(page, /order inquiries/i).click();
-    await page.waitForURL('**/order-inquiries', { timeout: 5_000 });
+    await navLink(page, /^orders$/i).click();
+    await page.waitForURL('**/orders', { timeout: 5_000 });
 
-    // Page should render
-    await expect(page.getByText(/order inquiries/i).first()).toBeVisible();
+    // Page should render — the route is /orders and its panel heading is
+    // "Orders to process".
+    await expect(page.getByText(/orders to process/i).first()).toBeVisible();
 
     // Table should load (may be empty or have data)
     const table = page.locator('table');
