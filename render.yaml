@@ -36,6 +36,18 @@ services:
       # Set these in the Render dashboard after deploy:
       - key: DB_DRIVER
         value: supabase
+      # OWASP: no default logins in the live store. With this set, the seeded
+      # accounts (admin/admin123, customer/customer123, staff, owner/owner123,
+      # superadmin) are refused with the generic "Invalid username or password"
+      # on both backends. The rows stay in place — deleting them would break
+      # audit/order references and could not be undone — so the switch is
+      # reversible: the live toggle in the admin (Governance → System Settings)
+      # reopens them without a deploy.
+      # ORDER MATTERS: register a real username and promote it to owner in the
+      # admin Accounts page BEFORE this reaches the service, or the only owner
+      # account you have is a blocked one.
+      - key: DISABLE_DEMO_ACCOUNTS
+        value: "true"
       # CORS origins — restrict to your deployed apps in production.
       # Local dev without this env var allows all origins (convenience).
       - key: CORS_ORIGINS

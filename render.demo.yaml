@@ -16,6 +16,11 @@ services:
         value: json
       - key: SYLVER_POLICY_DEMO
         value: "true"
+      # The one deployment where the seeded logins are the point. Stated
+      # explicitly so nobody has to infer it from the absence of a flag, and so
+      # a future change to the default cannot quietly break the demo.
+      - key: DISABLE_DEMO_ACCOUNTS
+        value: "false"
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGINS

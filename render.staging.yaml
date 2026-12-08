@@ -20,6 +20,10 @@ services:
         value: json
       - key: SYLVER_POLICY_DEMO
         value: "false"
+      # Staging holds real-ish payment test data and is reached from the public
+      # internet, so it gets the production rule too: seeded demo logins off.
+      - key: DISABLE_DEMO_ACCOUNTS
+        value: "true"
       - key: NPMFREE_TOKEN_SECRET
         generateValue: true
       - key: CORS_ORIGINS

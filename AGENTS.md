@@ -107,6 +107,13 @@ with [security-checklist.md](docs/agent-skills/security-checklist.md) as the pre
 - **Never commit secrets.** `mobile-client/.keystore/`, `.env*`, and `*.apk` are all
   git-ignored for a reason. A secret that reaches a remote is compromised — rotate it
   first, then purge history.
+- **Demo logins are a switch, not an accident.** `backend/src/auth/demo-accounts.js`
+  refuses the five seeded usernames (`admin`, `customer`, `staff`, `owner`,
+  `superadmin`) when `DISABLE_DEMO_ACCOUNTS=true`; the blueprints state the intent
+  (`render.yaml` and `render.staging.yaml` on, `render.demo.yaml` deliberately off),
+  and Governance → System Settings flips the same switch live. Turn it on only after a
+  real (non-seeded) username has been promoted to owner, or the deployment locks
+  everyone with management access out.
 - Parameterize every query. These are SQLite statements; string-concatenated input is
   injection.
 - Before any demo or capstone submission, walk `security-checklist.md` end to end.
