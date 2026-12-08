@@ -29,14 +29,28 @@
 //   body. A missing table is reported with the store's own message and a
 //   pointer at that file, never as a silent success.
 //
-// WHEN it runs: on a timer (`BACKUP_INTERVAL_MINUTES`, default hourly), started
-// by the server entrypoints. The first push happens one full interval AFTER
-// boot, deliberately: at boot a container may have just re-seeded itself from
-// the packaged demo data, and pushing that as the newest snapshot would put an
-// empty-ish seed in front of the real one an admin would later pick as
-// "latest". A snapshot of a freshly seeded container is not evidence of
-// anything, so the scheduler never takes one. The timer is `unref`'d so it can
-// never hold a process (or a test run) open.
+// WHEN it runs: one snapshot shortly after boot (`BACKUP_FIRST_PUSH_SECONDS`,
+// default 60), then on a timer (`BACKUP_INTERVAL_MINUTES`, default hourly),
+// started by the server entrypoints.
+//
+// The early first push is the point. A free instance is cold-started by a
+// request and can be asleep again ~15 minutes after the last one, so an hourly
+// timer never reaches its first tick — which is exactly how a deployment sat
+// there reporting pushed: 0 for months while looking scheduled. A snapshot a
+// minute after boot lands inside a window that actually exists.
+//
+// The demo-seed problem that used to justify waiting an interval has not gone
+// away, it has moved somewhere honest: a container that has just seeded itself
+// from the packaged demo data holds no real data, and that snapshot must not
+// become the newest one an operator restores. So the entrypoint tells the
+// scheduler when this boot wrote the demo catalog (`seededDemo`), and the
+// schedule is not started for that boot at all — with one log line saying why.
+// A snapshot of a freshly seeded container is still not evidence of anything;
+// a boot that started from real data now gets a snapshot immediately instead
+// of maybe never.
+//
+// Both timers are `unref`'d so they can never hold a process (or a test run)
+// open.
 //
 // WHAT it does not do: it does not decide when to restore. A restore stays an
 // explicit admin action (`POST /api/admin/restore`), because replacing every row
@@ -49,6 +63,7 @@ const {
 
 const DEFAULT_TABLE = 'backup_snapshots';
 const DEFAULT_INTERVAL_MINUTES = 60;
+const DEFAULT_FIRST_PUSH_SECONDS = 60;
 const DEFAULT_KEEP = 7;
 // A snapshot is one row in a PostgREST table, so one oversized document can
 // fail the whole write. 4 MB is well past this database (the seeded demo data
@@ -114,6 +129,9 @@ function config() {
     table: (process.env.BACKUP_REMOTE_TABLE || DEFAULT_TABLE).trim() || DEFAULT_TABLE,
     keep: intFrom(process.env.BACKUP_KEEP, DEFAULT_KEEP),
     intervalMinutes: intFrom(process.env.BACKUP_INTERVAL_MINUTES, DEFAULT_INTERVAL_MINUTES, { allowZero: true }),
+    // How soon after boot the first snapshot is taken. 0 turns the early push
+    // off (leaving only the interval), which is a real setting here too.
+    firstPushSeconds: intFrom(process.env.BACKUP_FIRST_PUSH_SECONDS, DEFAULT_FIRST_PUSH_SECONDS, { allowZero: true }),
     maxBytes: intFrom(process.env.BACKUP_MAX_BYTES, DEFAULT_MAX_BYTES),
   };
 }
@@ -476,6 +494,7 @@ async function fetchSnapshot(idOrLatest = 'latest') {
 // ---------------------------------------------------------------------------
 
 let timer = null;
+let firstTimer = null;
 
 /**
  * Run one scheduled backup through a caller-supplied snapshot function.
@@ -510,13 +529,24 @@ async function runScheduledBackup(snapshot, { trigger = 'schedule' } = {}) {
  * be exercised by a test suite that must finish in seconds, and an untested
  * timer is how "scheduled" quietly becomes "never ran".
  */
-function startScheduler(snapshot, { everyMs } = {}) {
+function startScheduler(snapshot, { everyMs, firstPushDelayMs, seededDemo = false } = {}) {
   const cfg = config();
   if (timer) return { started: true, alreadyRunning: true, intervalMinutes: cfg.intervalMinutes };
   if (!cfg.enabled) {
     const reason =
       'no durable store configured (SUPABASE_URL/SUPABASE_KEY or BACKUP_REMOTE_URL/BACKUP_REMOTE_KEY)';
     console.log(`[backup] scheduled snapshots OFF — ${reason}`);
+    return { started: false, reason };
+  }
+  // This boot wrote the packaged demo catalog into an empty store — what is in
+  // the container now is seed data, and a seed must never be the snapshot an
+  // operator later restores as "latest". Skipping the whole schedule (not just
+  // the first push) is deliberate: every later tick would push the same seed.
+  // The next boot starts from the now-populated store and schedules normally.
+  if (seededDemo) {
+    const reason =
+      'this boot seeded the packaged demo data, so the container holds nothing real to snapshot — scheduling resumes on a boot that starts from an existing store';
+    console.log(`[backup] scheduled snapshots OFF for this boot — ${reason}`);
     return { started: false, reason };
   }
   if (typeof snapshot !== 'function') {
@@ -538,17 +568,44 @@ function startScheduler(snapshot, { everyMs } = {}) {
   // Never hold the process open — a test run or a graceful shutdown must not
   // wait for the next tick.
   if (typeof timer.unref === 'function') timer.unref();
+
+  // The snapshot that makes this feature real on a short-lived instance: it
+  // happens a minute after boot, not an hour, so a process that is killed by
+  // idle sleep has still stored one. An explicit delay wins over the env
+  // setting, including over 0 — a caller that names a delay has decided.
+  const firstDelayMs =
+    Number.isFinite(firstPushDelayMs) && firstPushDelayMs >= 0
+      ? firstPushDelayMs
+      : cfg.firstPushSeconds * 1000;
+  if (firstDelayMs > 0) {
+    firstTimer = setTimeout(() => {
+      firstTimer = null;
+      runScheduledBackup(snapshot, { trigger: 'boot' }).catch((err) => {
+        warn(`first snapshot after boot failed: ${err.message}`);
+      });
+    }, firstDelayMs);
+    if (typeof firstTimer.unref === 'function') firstTimer.unref();
+  }
+  const firstText = firstDelayMs > 0
+    ? `first snapshot in ${Math.round((firstDelayMs / 1000) * 10) / 10}s, then `
+    : 'no snapshot at boot (BACKUP_FIRST_PUSH_SECONDS=0), ';
   console.log(
-    `[backup] scheduled snapshots ON — every ${Math.round((periodMs / 60000) * 100) / 100} min into ${cfg.url}/${cfg.table}, keeping the newest ${cfg.keep}`,
+    `[backup] scheduled snapshots ON — ${firstText}every ${Math.round((periodMs / 60000) * 100) / 100} min into ${cfg.url}/${cfg.table}, keeping the newest ${cfg.keep}`,
   );
   return { started: true, intervalMinutes: cfg.intervalMinutes, everyMs: periodMs, table: cfg.table };
 }
 
 function stopScheduler() {
-  if (!timer) return false;
-  clearInterval(timer);
-  timer = null;
-  return true;
+  const hadAny = Boolean(timer || firstTimer);
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+  if (firstTimer) {
+    clearTimeout(firstTimer);
+    firstTimer = null;
+  }
+  return hadAny;
 }
 
 module.exports = {

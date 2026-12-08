@@ -609,6 +609,11 @@ function readOpenapi() {
   }
 }
 
+// Did this boot write the packaged demo data into an otherwise empty store?
+// The backup scheduler needs to know: a boot that seeded itself holds nothing
+// real, and its snapshot must never become the newest one an operator restores.
+let bootSeededDemoData = false;
+
 // First-boot seeding. Deterministic demo data: same fixed-seed PRNG and draw
 // order as the SQLite seeder, so fresh boots of either backend produce
 // IDENTICAL stock and sales. In JSON mode this runs synchronously at module
@@ -713,6 +718,8 @@ function bootstrap() {
       };
     });
     writeJSON(inventoryFile, { locations: DEMO_LOCATIONS, items });
+    // A seeded catalog and nothing else: this container's data is the demo.
+    bootSeededDemoData = true;
   }
 
   seedSales();
@@ -753,6 +760,7 @@ function seedSales() {
   if (salesTransactions.length > 0) return;
   const products = readJSON(productsFile) || [];
   if (!products.length) return;
+  bootSeededDemoData = true;
   const rand = mulberry32(DEMO_SEED);
   products.forEach((p, idx) => {
     // Draws 1-3 belong to location stock; consume them to keep the stream
@@ -6675,12 +6683,15 @@ async function start(port) {
   }
   // Scheduled snapshots into the durable store (see governance/backup-remote.js).
   // Started here, in the entrypoint, and not by createServer(): a test that
-  // boots the app must not leave a timer behind. The first push is one full
-  // interval away on purpose — a container that has just booted may have
-  // re-seeded itself from the packaged demo data, and that must never become
-  // the newest snapshot management restores.
-  backupRemote.startScheduler(() =>
-    buildEnvelope({ driver: backupDriverName(), tables: backupDatasets(), generatedBy: 'schedule' }),
+  // boots the app must not leave a timer behind. The first snapshot lands ~a
+  // minute after boot rather than one full interval later, so a free instance
+  // that sleeps long before the hour is up has still stored one. A boot that
+  // just seeded the packaged demo data is skipped entirely: there is nothing
+  // real in it, and a seed must not become the newest snapshot management
+  // restores.
+  backupRemote.startScheduler(
+    () => buildEnvelope({ driver: backupDriverName(), tables: backupDatasets(), generatedBy: 'schedule' }),
+    { seededDemo: bootSeededDemoData },
   );
   // The timer is unref'd, so it never delays a shutdown; stopping it anyway
   // keeps a clean exit clean.

@@ -6,17 +6,21 @@ const backupRemote = require('./governance/backup-remote');
 
 // Build identity for GET /api/meta (first-boot time of this container).
 process.env.INVENTRAK_STARTED_AT = new Date().toISOString();
-seedDatabase();
+// Did this boot write the packaged demo catalog? If so there is no real data in
+// this container to snapshot (see the scheduler call below).
+const seededDemo = seedDatabase();
 // Durable audit trail: best-effort remote snapshot re-seed before serving
 // (a no-op unless AUDIT_REMOTE_* is configured). Never blocks boot.
 reSeedFromRemote().catch(() => {});
 // Scheduled snapshots into the durable store (governance/backup-remote.js).
 // Started by the entrypoint, never by app.js, so a test that boots the app
-// object leaves no timer behind. The first push is one full interval away on
-// purpose: a container that has just booted may have re-seeded itself from the
-// packaged demo data, and that must never become the newest snapshot.
+// object leaves no timer behind. The first snapshot lands ~a minute after boot
+// (not a full interval later), so it is taken even when the process is asleep
+// soon after — and not at all on a boot that just seeded the demo catalog,
+// which has nothing real to snapshot.
 backupRemote.startScheduler(
   () => buildEnvelope({ driver: 'sqlite', tables: sqliteSnapshot(), generatedBy: 'schedule' }),
+  { seededDemo },
 );
 const PORT = process.env.PORT || 4001;
 const server = app.listen(PORT, () => console.log(`Backend server running on ${PORT}`));

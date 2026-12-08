@@ -23,6 +23,8 @@ const { test, describe, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
 
 const { sqlite, npmfree, bootBoth, teardown, call } = require('./harness');
 const remote = require('../governance/backup-remote');
@@ -156,6 +158,7 @@ const ENV_KEYS = [
   'BACKUP_REMOTE_TABLE',
   'BACKUP_KEEP',
   'BACKUP_INTERVAL_MINUTES',
+  'BACKUP_FIRST_PUSH_SECONDS',
   'BACKUP_MAX_BYTES',
   'SUPABASE_URL',
   'SUPABASE_KEY',
@@ -276,6 +279,94 @@ describe('scheduled snapshots reach the durable store', () => {
 
     const lines = auditLines().filter((l) => l.event === 'backup.pushed' && l.trigger === 'schedule');
     assert.ok(lines.length >= 1, 'every scheduled push is on the audit trail');
+  });
+
+  test('the first snapshot is taken shortly after boot, not one interval later', async() => {
+    // The failure this fixes: on a free instance the process is cold-started by
+    // a request and asleep again ~15 minutes later, so an hourly timer never
+    // reached its first tick and the deployment reported pushed: 0 forever.
+    store.rows.length = 0;
+    const started = remote.startScheduler(
+      () => require('../governance/backup').buildEnvelope({ driver: 'json', tables: { products: [{ id: 1 }] }, generatedBy: 'schedule' }),
+      // An hour between ticks: anything that lands is the EARLY push.
+      { everyMs: 60 * 60 * 1000, firstPushDelayMs: 25 },
+    );
+    assert.equal(started.started, true);
+
+    const deadline = Date.now() + 3000;
+    while (store.rows.length < 1 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(store.rows.length, 1, 'one snapshot was stored before any interval elapsed');
+    assert.equal(store.rows[0].data.format, 'inventrak-backup', 'and it is a real, restorable snapshot');
+
+    // A boot snapshot is distinguishable on the audit trail from a tick, so
+    // "it only ever backs up on restart" is visible rather than inferred. The
+    // audit line is written after retention runs, i.e. a moment after the row
+    // appears, so poll for it rather than racing it.
+    const bootDeadline = Date.now() + 2000;
+    let bootLines = [];
+    while (Date.now() < bootDeadline) {
+      bootLines = auditLines().filter((l) => l.event === 'backup.pushed' && l.trigger === 'boot');
+      if (bootLines.length) break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.ok(bootLines.length >= 1, 'the early push records trigger: boot');
+
+    remote.stopScheduler();
+    const settled = store.rows.length;
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(store.rows.length, settled, 'stopping clears the pending early push too');
+  });
+
+  test('a boot that just seeded the demo data schedules nothing at all', async() => {
+    // The seed concern, stated as behaviour: there is no real data in that
+    // container, so a snapshot of it would be the newest thing an operator
+    // could restore — and it would be the demo. The whole schedule is skipped
+    // for that boot, not just the first push, because every tick would be the
+    // same seed; the next boot starts from the populated store and schedules.
+    store.rows.length = 0;
+    const started = remote.startScheduler(
+      () => require('../governance/backup').buildEnvelope({ driver: 'json', tables: { products: [{ id: 1 }] }, generatedBy: 'schedule' }),
+      { everyMs: 25, firstPushDelayMs: 10, seededDemo: true },
+    );
+    assert.equal(started.started, false);
+    assert.match(started.reason, /seeded the packaged demo data/i);
+    assert.equal(remote.stopScheduler(), false, 'no timer was left behind');
+
+    await new Promise((r) => setTimeout(r, 120));
+    assert.equal(store.rows.length, 0, 'not even one seed snapshot reached the durable store');
+  });
+
+  test('the seeder reports whether it just wrote the packaged demo catalog', () => {
+    // The scheduler decision above is only as good as this signal: `seededDemo`
+    // must be true exactly once per empty database, or production either backs
+    // up the demo forever (signal never set) or never backs up at all (signal
+    // always set). This is why seedDatabase() gained a return value.
+    const Database = require('better-sqlite3');
+    const SCHEMA = require('../schema');
+    const { seedDatabase } = require('../seed');
+    const file = path.join(os.tmpdir(), `inventrak-seed-${process.pid}-${Date.now()}.db`);
+    const conn = new Database(file);
+    try {
+      conn.exec(SCHEMA);
+      assert.equal(seedDatabase({ db: conn }), true, 'a fresh database is seeded with the demo catalog');
+      assert.equal(
+        seedDatabase({ db: conn }),
+        false,
+        'a database that already holds the catalog is not re-seeded, so a real deployment does not look "seeded" on every boot',
+      );
+    } finally {
+      conn.close();
+      fs.rmSync(file, { force: true });
+    }
+  });
+
+  test('the early first snapshot can be switched off, and defaults to a minute', () => {
+    setEnv({ BACKUP_FIRST_PUSH_SECONDS: undefined });
+    assert.equal(remote.config().firstPushSeconds, 60, 'a minute after boot by default');
+    setEnv({ BACKUP_FIRST_PUSH_SECONDS: '0' });
+    assert.equal(remote.config().firstPushSeconds, 0, '0 is a real setting, not "unset"');
   });
 
   test('a schedule with no durable store reports OFF instead of ticking into nothing', () => {

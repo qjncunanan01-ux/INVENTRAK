@@ -76,7 +76,7 @@ capstone paper).
 - **Analytics** - Dashboard summary with top products and movement trends
 - **Inventory Alerts** - Automatic low-stock alert creation
 - **Sales Transactions** - Dynamic demand data for optimization calculations
-- **Backups that do not depend on remembering** - The server pushes a full database snapshot to the durable store on a timer (`BACKUP_INTERVAL_MINUTES`, default hourly; newest `BACKUP_KEEP` kept), so a wiped container can be restored from a snapshot an Owner or Super Admin never had to export. Both backends restrict backup and restore tools to those management roles and audit each action; the console shows whether the schedule is on, where it writes, when it last succeeded and why it last failed. Setup is one SQL paste (`backend/src/supabase-backup-migration.sql`) because the sink derives itself from the Supabase driver config the app already has
+- **Backups that do not depend on remembering** - The server pushes a full database snapshot to the durable store about a minute after boot and then on a timer (`BACKUP_INTERVAL_MINUTES`, default hourly; newest `BACKUP_KEEP` kept), so a free instance that sleeps before the hour is up still has a snapshot, and a wiped container can be restored from one an Owner or Super Admin never had to export. Both backends restrict backup and restore tools to those management roles and audit each action; the console shows whether the schedule is on, where it writes, when it last succeeded and why it last failed. Setup is one SQL paste (`backend/src/supabase-backup-migration.sql`) because the sink derives itself from the Supabase driver config the app already has
 
 ### Admin Web Dashboard
 Pages live under `frontend-admin/src/pages/`, grouped into the same section

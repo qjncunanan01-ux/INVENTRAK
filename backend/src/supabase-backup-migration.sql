@@ -1,11 +1,14 @@
 -- Scheduled backups (run ONCE in the Supabase SQL Editor).
 --
 -- Why: backend deploys wipe the container filesystem, so a snapshot that lives
--- inside the container is not a backup. The backend now pushes a snapshot of
--- the whole database to this table on a timer (BACKUP_INTERVAL_MINUTES, default
--- hourly), keeps the newest BACKUP_KEEP (default 7), and can restore one back
--- by id — so recovery no longer depends on an admin remembering to download a
--- file before the container went away.
+-- inside the container is not a backup. The backend pushes a snapshot of the
+-- whole database to this table about a minute after boot (so a free instance
+-- that sleeps before the hour is up still has one) and then on a timer
+-- (BACKUP_INTERVAL_MINUTES, default hourly), keeps the newest BACKUP_KEEP
+-- (default 7), and can restore one back by id — so recovery no longer depends on
+-- an admin remembering to download a file before the container went away.
+-- A boot that just seeded the packaged demo data takes no snapshot at all: a
+-- seed is not a backup, and it must never become the newest one to restore.
 --
 -- Wired to the backend automatically. Running this SQL IS the whole setup:
 -- backup-remote.js derives its sink from the Supabase driver config the app
@@ -20,6 +23,7 @@
 --   BACKUP_REMOTE_KEY   = that project's service_role secret
 --   BACKUP_REMOTE_TABLE = backup_snapshots (optional — this is the default)
 --   BACKUP_INTERVAL_MINUTES = 0 turns the schedule off (default 60)
+--   BACKUP_FIRST_PUSH_SECONDS = 0 skips the snapshot a minute after boot (default 60)
 --   BACKUP_KEEP         = snapshots retained (default 7)
 --   BACKUP_MAX_BYTES    = largest single snapshot pushed (default 4 MB)
 --

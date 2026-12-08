@@ -17,6 +17,12 @@ const DEFAULT_PRODUCTS_FILE = path.join(__dirname, '..', 'data', 'products.json'
 // and scripts/sync-sylver-catalog.js both rely on that. Those options were
 // briefly dropped in a refactor, which made both scripts silently seed the
 // live database instead of their own temp DB and left it empty.
+//
+// Returns true when this call wrote the demo CATALOG into an empty database —
+// i.e. the connection now holds the packaged seed rather than real data. The
+// server entrypoint passes that to the backup scheduler, because a snapshot of
+// a container that just seeded itself must never become the newest backup.
+// Existing databases (and a missing catalog) return false.
 function seedDatabase({ db: dbOverride, productsFile = DEFAULT_PRODUCTS_FILE } = {}) {
   const conn = dbOverride || liveDb;
   const adminExists = conn.prepare('SELECT id FROM users WHERE username = ?').get('admin');
@@ -42,15 +48,15 @@ function seedDatabase({ db: dbOverride, productsFile = DEFAULT_PRODUCTS_FILE } =
   insertDemoUser.run('superadmin', hashPassword('super123'), 'super_admin', 'superadmin@inventrak.com');
 
   const existing = conn.prepare('SELECT COUNT(*) as count FROM products').get();
-  if (existing.count > 0) return;
+  if (existing.count > 0) return false;
 
   if (!fs.existsSync(productsFile)) {
     console.warn(`[seed] product catalog not found at ${productsFile} — seeding users only`);
-    return;
+    return false;
   }
   const products = JSON.parse(fs.readFileSync(productsFile, 'utf8'));
 
-  if (!products.length) return;
+  if (!products.length) return false;
 
   const insertProduct = conn.prepare('INSERT INTO products (sku, name, category, brand, description, size, unit, price, status, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   const getLocation = conn.prepare('SELECT id FROM locations WHERE name = ?');
@@ -115,6 +121,7 @@ function seedDatabase({ db: dbOverride, productsFile = DEFAULT_PRODUCTS_FILE } =
     const { refreshAlerts } = require('./inventory/alert-helpers');
     refreshAlerts();
   }
+  return true;
 }
 
 module.exports = { seedDatabase };
