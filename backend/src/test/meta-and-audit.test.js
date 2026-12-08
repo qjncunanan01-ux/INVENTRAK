@@ -314,3 +314,38 @@ describe('durable audit trail — remote sink + re-seed', () => {
     }
   });
 });
+
+// The update notice depends on /api/meta advertising the SAME version each
+// app.json ships. A bump that forgets one of them is silent from the phone's
+// point of view — the app would never learn an update exists — so pin the two
+// together here.
+describe('GET /api/meta — shipped app versions', () => {
+  const repoRoot = path.join(__dirname, '..', '..', '..');
+  const shipped = (app) => require(path.join(repoRoot, app, 'app.json')).expo.version;
+
+  for (const side of [sqlite, npmfree]) {
+    test(`${side.label || 'backend'}: apps matches each app.json`, async() => {
+      const res = await call(side.url, '/api/meta');
+      assert.equal(res.status, 200);
+      assert.equal(res.json.apps.customer, shipped('mobile-client'));
+      assert.equal(res.json.apps.staff, shipped('staff-client'));
+    });
+  }
+
+  test('both versions are null when the app.json files are absent', () => {
+    // app-versions resolves ../../<app>/app.json from its own location, so the
+    // absence case needs the real module loaded from a tree without them.
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'inventrak-app-versions-'));
+    try {
+      fs.mkdirSync(path.join(root, 'backend', 'src'), { recursive: true });
+      fs.copyFileSync(
+        path.join(__dirname, '..', 'app-versions.js'),
+        path.join(root, 'backend', 'src', 'app-versions.js'),
+      );
+      const versions = require(path.join(root, 'backend', 'src', 'app-versions.js'));
+      assert.deepEqual(versions, { customer: null, staff: null });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
