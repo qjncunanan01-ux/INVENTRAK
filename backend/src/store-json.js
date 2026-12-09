@@ -30,4 +30,17 @@ function isReady() {
   return true;
 }
 
-module.exports = { read, write, init, isReady };
+// Readiness probe for GET /api/health. There is no server to ping here, so the
+// check is the only failure mode this driver has: a data directory it cannot
+// write to. Better to report that on the health probe than to discover it on the
+// first stock adjustment.
+function probe() {
+  try {
+    fs.accessSync(dataDir, fs.constants.W_OK);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: `data directory ${dataDir} is not writable: ${err.message}` };
+  }
+}
+
+module.exports = { read, write, init, isReady, probe };

@@ -73,6 +73,12 @@ cd staff-client && npx expo export --platform android   # also: mobile-client
   [DEPLOY.md](DEPLOY.md) — the durable audit sink derives itself from the Supabase driver
   config, so it needs no env vars; only the `audit_log` table has to exist. Check it with
   `GET /api/meta` → `.audit.enabled`.
+- `GET /api/health` is a **readiness** probe, not just liveness: it answers `200` with
+  `database: "ok"` only when the store replied, and `503` with `database: "unreachable"`
+  when it did not. Never point Render's `healthCheckPath`, the keep-alive workflow or any
+  other probe at `/api/openapi.json` — the npm-free backends serve every read from an
+  in-memory cache, so that route and a bare liveness check both stay green with the
+  database gone.
 - Changing a route's shape without redeploying the backend and the clients that consume
   it is the single most expensive mistake available in this repo.
 

@@ -59,6 +59,30 @@ function isReady() {
   return ready;
 }
 
+// Readiness probe for GET /api/health. Every request is answered from the
+// in-memory cache above, so this process can look perfectly healthy long after
+// Supabase has become unreachable — a failed write only surfaces later, in the
+// background write queue. This is the one check that actually touches the
+// database, and it is a tiny indexed read on a table the app always has.
+async function probe({ timeoutMs = 3000 } = {}) {
+  if (!client) return { ok: false, error: 'the Supabase client is not initialised' };
+  let timer;
+  try {
+    const result = await Promise.race([
+      client.from('users').select('id').limit(1),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`the store did not answer within ${timeoutMs} ms`)), timeoutMs);
+      }),
+    ]);
+    if (result && result.error) return { ok: false, error: result.error.message };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function isDatasetAvailable(file) {
   const table = tableFor(file);
   return Boolean(ready && table && loadedTables.has(table));
@@ -271,4 +295,4 @@ async function init() {
   console.log(`[supabase] Driver initialized — ${rebuildRows('products').length} products loaded`);
 }
 
-module.exports = { read, write, init, isReady, isDatasetAvailable, flush };
+module.exports = { read, write, init, isReady, isDatasetAvailable, flush, probe };

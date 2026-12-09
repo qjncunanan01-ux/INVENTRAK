@@ -6,9 +6,27 @@ const { managementOnly } = require('../../middleware');
 const settings = require('../../governance/settings');
 const { audit } = require('../../audit');
 
-// GET /api/health
+// GET /api/health — liveness AND readiness.
+//
+// Render's healthCheckPath and the keep-alive workflow point here, so this has
+// to separate "the process answers HTTP" from "the process can still use its
+// database". It used to return 200 unconditionally, which meant an instance
+// whose database handle was closed or unreadable still reported healthy.
 router.get('/', (req, res) => {
-  res.json({ ok: true, status: 'ok', driver: 'sqlite', time: new Date().toISOString() });
+  const base = { driver: 'sqlite', time: new Date().toISOString() };
+  try {
+    db.prepare('SELECT 1 AS ok').get();
+    res.json({ ok: true, status: 'ok', database: 'ok', ...base });
+  } catch (err) {
+    // 503, not 500: the service is running, the thing it depends on is not.
+    res.status(503).json({
+      ok: false,
+      status: 'degraded',
+      database: 'unreachable',
+      error: err.message,
+      ...base,
+    });
+  }
 });
 
 // GET /api/health/integrity

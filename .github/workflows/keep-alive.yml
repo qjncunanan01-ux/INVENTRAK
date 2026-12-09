@@ -39,8 +39,11 @@ jobs:
           while [ $ATTEMPT -lt $MAX_ATTEMPTS ]; do
             ATTEMPT=$((ATTEMPT + 1))
             echo "Attempt $ATTEMPT/$MAX_ATTEMPTS — pinging backend..."
+            # /api/health, not a static file: it answers 503 when the process is
+            # up but cannot read its database, so this job fails loudly on a
+            # broken store instead of reporting success against a dead backend.
             CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 \
-              https://inventrak-api.onrender.com/api/openapi.json)
+              https://inventrak-api.onrender.com/api/health)
             echo "  HTTP $CODE"
             if [ "$CODE" = "200" ]; then
               echo "Backend is awake!"
@@ -51,5 +54,5 @@ jobs:
               sleep 60
             fi
           done
-          echo "::error::Backend did not answer 200 after $MAX_ATTEMPTS attempts — check https://inventrak-api.onrender.com"
+          echo "::error::Backend did not answer 200 after $MAX_ATTEMPTS attempts — check https://inventrak-api.onrender.com/api/health (a 503 there means the database is unreachable, not that the instance was asleep)"
           exit 1

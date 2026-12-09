@@ -124,7 +124,7 @@ export function createApiClient({ baseUrl = "", getToken = () => null } = {}) {
   getCustomer: ({ id }) => request('GET', '/api/customers/{id}', { params: { id } }),
   // PUT /api/customers/{id} — Edit a Customer Record (admin only)
   updateCustomer: ({ id }, body) => request('PUT', '/api/customers/{id}', { params: { id }, body }),
-  // GET /api/health — Public liveness probe â€” returns 200 with service status and active driver
+  // GET /api/health — Public liveness and readiness probe — 200 only when the service and its database are usable
   getHealth: (_) => request('GET', '/api/health', {  }),
   // GET /api/health/integrity — Audit data integrity (Owner or Super Admin only)
   getIntegrity: (_) => request('GET', '/api/health/integrity', {  }),

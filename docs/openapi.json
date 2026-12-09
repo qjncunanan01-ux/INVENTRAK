@@ -1793,7 +1793,8 @@
           "Health"
         ],
         "operationId": "getHealth",
-        "summary": "Public liveness probe â€” returns 200 with service status and active driver",
+        "summary": "Public liveness and readiness probe — 200 only when the service and its database are usable",
+        "description": "Render's healthCheckPath and the keep-alive workflow poll this. Every request is served from an in-memory cache, so a liveness-only probe reported healthy long after the database had become unreachable. This one performs a cheap read against the active store (SQLite: SELECT 1; Supabase/Firestore: one indexed document read; JSON driver: the data directory is writable) and answers 503 with database=unreachable when that fails.",
         "responses": {
           "200": {
             "description": "Service is up",
@@ -1816,6 +1817,61 @@
                     "driver": {
                       "type": "string",
                       "description": "Active storage driver (sqlite | json | firestore)"
+                    },
+                    "database": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "description": "Result of the readiness read against the active store; the 503 response reports it as unreachable"
+                    },
+                    "time": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service is running but its database cannot be read, so writes will not persist. Render marks the instance unhealthy and the keep-alive run fails instead of reporting success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "status",
+                    "database",
+                    "error",
+                    "time"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "degraded"
+                      ]
+                    },
+                    "database": {
+                      "type": "string",
+                      "enum": [
+                        "unreachable"
+                      ]
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "Why the store could not be read, in the driver's own words. A silent health failure is how a deployment learns about a dead database from its users."
+                    },
+                    "driver": {
+                      "type": "string"
                     },
                     "time": {
                       "type": "string",

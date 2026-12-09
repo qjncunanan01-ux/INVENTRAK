@@ -1654,20 +1654,46 @@ const server = http.createServer((req, res) => {
 
   // ================= HEALTH =================
 
-  // Public liveness probe (Render/UptimeRobot ping this; returns 200 so
-  // uptime monitors never see the admin-only integrity endpoint's 401/404).
+  // Public liveness AND readiness probe (Render's healthCheckPath and the
+  // keep-alive workflow ping this).
+  //
+  // It used to return 200 unconditionally, which made it a lie the moment the
+  // database went away: requests are answered from the in-memory cache, so an
+  // instance that could no longer reach Supabase still said "ok" while its
+  // writes piled up in a failing queue. The probe now touches the active store
+  // (store.probe() in the driver) and answers 503 when it cannot, so Render
+  // marks the instance unhealthy and the keep-alive run fails instead of
+  // quietly "succeeding" against a broken backend.
   if (req.method === 'GET' && url.split('?')[0] === '/api/health') {
     const mem = process.memoryUsage();
-    return sendJson(res, 200, {
-      ok: true,
-      status: 'ok',
+    const body = {
       driver: useSupabase ? 'supabase' : firestoreConfigured() ? 'firestore' : 'json',
       uptime: Math.floor(process.uptime()),
       memoryMB: Math.round(mem.heapUsed / 1048576),
       products: (readJSON(productsFile) || []).length,
       time: new Date().toISOString(),
       cache: cache.stats(),
-    });
+    };
+    const ready = typeof store.probe === 'function' ? store.probe() : Promise.resolve({ ok: true });
+    Promise.resolve(ready)
+      .then((database) => {
+        if (database && database.ok) return sendJson(res, 200, { ok: true, status: 'ok', ...body, database: 'ok' });
+        sendJson(res, 503, {
+          ...body,
+          ok: false,
+          status: 'degraded',
+          database: 'unreachable',
+          error: (database && database.error) || 'the storage driver did not report readiness',
+        });
+      })
+      .catch((err) => sendJson(res, 503, {
+        ...body,
+        ok: false,
+        status: 'degraded',
+        database: 'unreachable',
+        error: err.message,
+      }));
+    return;
   }
 
   // Public build/driver identity — mirrors routes/meta.js on the SQLite

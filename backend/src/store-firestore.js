@@ -90,6 +90,29 @@ function isReady() {
   return ready;
 }
 
+// Readiness probe for GET /api/health. Same reasoning as store-supabase.js:
+// reads come from the cache, so only a real round trip can tell a healthy
+// instance from one that lost its database.
+async function probe({ timeoutMs = 3000 } = {}) {
+  if (!db || typeof db.collection !== 'function') {
+    return { ok: false, error: 'the Firestore connection is not initialised' };
+  }
+  let timer;
+  try {
+    await Promise.race([
+      db.collection('users').limit(1).get(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`the store did not answer within ${timeoutMs} ms`)), timeoutMs);
+      }),
+    ]);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function isDatasetAvailable(file) {
   return Boolean(ready && collectionFor(file));
 }
@@ -349,6 +372,7 @@ module.exports = {
   init,
   flush,
   isReady,
+  probe,
   isDatasetAvailable,
   _setDb,
   collectionFor,

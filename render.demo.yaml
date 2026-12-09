@@ -8,7 +8,9 @@ services:
     rootDir: backend
     buildCommand: npm install
     startCommand: node src/server_npmfree.js
-    healthCheckPath: /api/openapi.json
+    # Readiness, not just liveness: 503 when the demo's JSON data directory is
+    # not writable. Same probe as production so the wiring stays identical.
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: "22"

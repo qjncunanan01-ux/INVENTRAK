@@ -23,8 +23,11 @@ services:
     plan: free
     buildCommand: npm install
     startCommand: node src/server_npmfree.js
-    # Render pings this to judge health; / would 404, this returns 200.
-    healthCheckPath: /api/openapi.json
+    # Render pings this to judge health. It is a readiness probe, not a static
+    # file: /api/health answers 503 when the process cannot read its database,
+    # so an instance that is up but cut off from Supabase is reported unhealthy
+    # instead of passing on a spec document that never touches the store.
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: "22"

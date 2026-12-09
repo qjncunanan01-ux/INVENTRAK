@@ -47,6 +47,9 @@ describe('Health & Connectivity', () => {
       assert.equal(res.status, 200);
       assert.equal(res.json.ok, true);
       assert.ok(typeof res.json.time === 'string');
+      // Readiness, not just liveness: Render's healthCheckPath and the
+      // keep-alive workflow depend on this field being a real store check.
+      assert.equal(res.json.database, 'ok');
     });
 
     it(`${side.label || 'backend'}: GET /api/openapi.json returns valid OpenAPI spec`, async() => {
