@@ -1,0 +1,49 @@
+name: Nightly Ops Check
+
+# Two questions that no other workflow asks, once a day:
+#   1. Is the deployed API safe to leave running? (readiness, contract, demo
+#      logins closed) — `npm run smoke`
+#   2. Is the scheduled backup still pushing? — `npm run backup:freshness`
+#
+# Why not in ci.yml: both talk to the live Render service, so a failure means
+# "production is wrong", not "this commit is wrong", and ci.yml is what
+# branch protection would gate merges on. Why not in keep-alive.yml: that runs
+# every 10 minutes, and the smoke check deliberately attempts five demo logins,
+# which would bury the audit trail under 720 entries a day.
+#
+# A red run here is the alarm. It arrives as a GitHub notification to the repo
+# owner; if that is not enough, add a step that posts elsewhere.
+on:
+  schedule:
+    # 03:17 UTC daily — off the hour so it does not queue behind the crowd.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: Deployed API smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check the live deployment
+        run: cd backend && npm run smoke
+
+  backup-freshness:
+    name: Backup freshness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check the newest snapshot is recent
+        run: cd backend && npm run backup:freshness

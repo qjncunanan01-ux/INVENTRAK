@@ -2480,7 +2480,7 @@
                     },
                     "audit": {
                       "type": "object",
-                      "description": "Durable audit-trail status. Derived from the Supabase driver config when AUDIT_REMOTE_* is unset, so it reads enabled=true on any Supabase-backed deploy. Reports the sink URL and table, never the key.",
+                      "description": "Durable audit-trail status. Derived from the Supabase driver config when AUDIT_REMOTE_* is unset, so it reads enabled=true on any Supabase-backed deploy. Reports the table, never the key. The project URL is carried by the admin-only GET /api/admin/backups; the public build-identity payload reports it as null.",
                       "properties": {
                         "enabled": {
                           "type": "boolean"
@@ -10032,7 +10032,7 @@
       },
       "BackupSchedulerStatus": {
         "type": "object",
-        "description": "Whether the scheduled durable snapshot is live, where it goes, and how the last attempt went. Derived from the Supabase driver config when BACKUP_REMOTE_* is unset, so it reads enabled=true on any Supabase-backed deploy with no new env var. Reports the sink URL and table, never the key.",
+        "description": "Whether the scheduled durable snapshot is live, where it goes, and how the last attempt went. Derived from the Supabase driver config when BACKUP_REMOTE_* is unset, so it reads enabled=true on any Supabase-backed deploy with no new env var. Reports the table, never the key. The project URL is carried by the admin-only GET /api/admin/backups; the public build-identity payload reports it as null.",
         "required": [
           "enabled",
           "derived",

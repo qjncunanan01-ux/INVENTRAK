@@ -48,7 +48,7 @@ relying on a previous run.
 Pick the narrowest command that proves the claim, but run it completely:
 
 ```bash
-cd backend && npm run verify        # docs:validate + spec:audit + workflows:check + client:check + 732 tests
+cd backend && npm run verify        # docs:validate + spec:audit + workflows:check + client:check + slides:check + the whole suite
 cd backend && npm test              # just the suite
 cd frontend-admin && npm test       # vitest
 cd frontend-admin && npm run build  # catches what vitest misses
@@ -70,7 +70,8 @@ cd staff-client && npx expo export --platform android   # also: mobile-client
   as scripts and docs, never as the native directory. Don't try to commit it.
 - Backend deploys wipe the container filesystem. **Any state that must survive a deploy
   belongs in Supabase/Firestore, not SQLite.** See `backend/src/audit.js` and
-  [DEPLOY.md](DEPLOY.md) — the durable audit sink derives itself from the Supabase driver
+  [INVENTRAK-docs-bundle.md § Deploying INVENTRAK to production](INVENTRAK-docs-bundle.md#deploying-inventrak-to-production)
+  — the durable audit sink derives itself from the Supabase driver
   config, so it needs no env vars; only the `audit_log` table has to exist. Check it with
   `GET /api/meta` → `.audit.enabled`.
 - `GET /api/health` is a **readiness** probe, not just liveness: it answers `200` with
@@ -82,6 +83,10 @@ cd staff-client && npx expo export --platform android   # also: mobile-client
 - After a deploy, run `cd backend && npm run smoke` (or `node scripts/smoke-deploy.cjs
   <base-url>`). It checks health readiness, the contract, `/api/meta` and that all five
   demo logins are refused. Eight checks, one exit code, no credentials needed.
+- `.github/workflows/ops-check.yml` runs `npm run smoke` and `npm run backup:freshness`
+  nightly. A red run there means production is wrong, not the commit: the smoke job
+  attempts five demo logins, so keep it out of `ci.yml` (which gates merges) and out of
+  the 10-minute keep-alive (720 audit entries a day).
 - Changing a route's shape without redeploying the backend and the clients that consume
   it is the single most expensive mistake available in this repo.
 

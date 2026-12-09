@@ -26,6 +26,17 @@ function normalizeCommit(raw) {
   return null;
 }
 
+// This endpoint is public, so it stops at the table name and the last push. The
+// sink/storage URL names the Supabase project, and no client reads it (the admin
+// console shows the table and the interval, not the URL).
+//
+// Masked to null rather than deleted: the key stays, so the documented shape and
+// the sqlite/npm-free contract test are unchanged, and an operator reading it
+// sees "withheld", not "missing". GET /api/admin/backups carries the real value.
+function redactUrl(block) {
+  return { ...block, url: null };
+}
+
 router.get('/meta', (req, res) => {
   res.json({
     ok: true,
@@ -36,13 +47,13 @@ router.get('/meta', (req, res) => {
     startedAt: process.env.INVENTRAK_STARTED_AT || null,
     // Is the audit trail durable? Derived from the same Supabase config the
     // driver uses, so this reads true on any Supabase-backed deploy. Exposes
-    // the shape (url + table), never the key.
-    audit: remoteStatus(),
+    // the table, never the key or the project URL.
+    audit: redactUrl(remoteStatus()),
     // Is there a scheduled backup, and where does it go? Same derivation rule
     // as the audit sink above — the durable store is this deployment's own
     // Supabase project unless BACKUP_REMOTE_* points elsewhere. Exposes the
     // shape and the last push, never the key.
-    backup: backupStatus(),
+    backup: redactUrl(backupStatus()),
     // The margin policy the admin console's margin panel grades against. It
     // lives in an env var (COSTING_TARGET_MARGIN), so hardcoding 30 in the
     // client would quietly disagree with the server the moment someone changes

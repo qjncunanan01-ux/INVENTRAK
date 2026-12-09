@@ -1698,6 +1698,10 @@ const server = http.createServer((req, res) => {
 
   // Public build/driver identity — mirrors routes/meta.js on the SQLite
   // backend (same shape; the contract test asserts both stay identical).
+  // `redactUrl` lives here as well as there because both handlers carry their
+  // own copy of the shape; the contract test compares the keys, so a change in
+  // one and not the other fails CI.
+  const redactUrl = (block) => ({ ...block, url: null });
   // Nothing sensitive: name, version, deploy commit, storage driver, uptime.
   if (req.method === 'GET' && url.split('?')[0] === '/api/meta') {
     let commit = null;
@@ -1717,12 +1721,11 @@ const server = http.createServer((req, res) => {
       commit,
       driver: useSupabase ? 'supabase' : firestoreConfigured() ? 'firestore' : 'json',
       startedAt: process.env.INVENTRAK_STARTED_AT || null,
-      // Mirrors routes/meta.js: whether the audit trail is durable. See the
-      // matching comment there — shape only, never the key.
-      audit: require('./audit').remoteStatus(),
-      // Mirrors routes/meta.js: is there a scheduled backup, where does it go,
-      // and when did one last land? Shape only, never the key.
-      backup: backupRemote.status(),
+      // Mirrors routes/meta.js: whether the audit trail is durable, and is there
+      // a scheduled backup that lands. Shape only — never the key, and never the
+      // project URL, because this surface is public (routes/meta.js explains it).
+      audit: redactUrl(require('./audit').remoteStatus()),
+      backup: redactUrl(backupRemote.status()),
       // Mirrors routes/meta.js: the margin policy the admin margin panel
       // grades against, so the client never hardcodes a number the server can
       // be told to change.

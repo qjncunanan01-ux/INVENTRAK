@@ -13,15 +13,15 @@ Start here depending on what you need to know:
 |---|---|
 | **[AGENTS.md](AGENTS.md)** | How to work in this repo. The rules an agent or contributor must know — the OpenAPI-client contract, verify commands, deploy realities, security and mobile conventions. **Read this before editing.** |
 | **[docs/DATABASE-SPEC-MAPPING.md](docs/DATABASE-SPEC-MAPPING.md)** | Maps the 23-table centralized database specification onto what actually runs: which tables exist, which are inlined and why, which are absent, and the build plan for the rest. |
-| **[ARCHITECTURE.md](ARCHITECTURE.md)** | Full database layout, table-by-table, plus the API surface. |
-| **[SECURITY.md](SECURITY.md)** | OWASP Top-10 → module/endpoint/test compliance mapping (the capstone paper's evidence table). |
-| **[DEPLOY.md](DEPLOY.md)** | Deployment runbook (Render / Railway / Cloud Run), the Supabase + Firestore setups, and the durable audit trail. |
-| **[DEMO-SCRIPT.md](DEMO-SCRIPT.md)** | The live demo walkthrough, with the exact records to show at each step. |
+| **[ARCHITECTURE](INVENTRAK-docs-bundle.md#inventrak-architecture)** | Full database layout, table-by-table, plus the API surface. |
+| **[SECURITY](INVENTRAK-docs-bundle.md#inventrak-security-architecture)** | OWASP Top-10 → module/endpoint/test compliance mapping (the capstone paper's evidence table). |
+| **[DEPLOY](INVENTRAK-docs-bundle.md#deploying-inventrak-to-production)** | Deployment runbook (Render / Railway / Cloud Run), the Supabase + Firestore setups, and the durable audit trail. |
+| **[DEMO-SCRIPT](INVENTRAK-docs-bundle.md)** | The live demo walkthrough, with the exact records to show at each step (section "INVENTRAK — Demo Script & Pre-Demo Checklist"). |
 | **[ALGORITHMS.md](ALGORITHMS.md)** | Every algorithm in the system, explained — the rule, why it is that rule, and the numbers it produces. Also holds the rehearsal table ("show it here / what to say") the defence is run from. |
 | **[docs/algorithms-deck.html](docs/algorithms-deck.html)** | The defence deck: ALGORITHMS.md generated into 45 projector slides, with each rehearsal-table line printed on the slide it belongs to. One self-contained file — open it from disk, no install, no network. `←`/`→` move, `C` contents, `N` speaker notes, `F` fullscreen, `P` prints to PDF, a number jumps to that slide. Generated, so it cannot drift from the spec: rebuild with `npm run slides`, and `slides:check` (inside `npm run verify`) fails if it ever does. |
-| **[MODULES.md](MODULES.md)** | Feature-by-feature module guide — what each capability does and where it lives. |
-| **[CAPSTONE-PROGRESS.md](CAPSTONE-PROGRESS.md)** | Delivery status per workstream, including what is intentionally unfinished. |
-| **[APK-INSTALL.md](APK-INSTALL.md)** | Building and installing the Android APKs without Expo Go. |
+| **[MODULES](INVENTRAK-docs-bundle.md)** | Feature-by-feature module guide — what each capability does and where it lives (section "INVENTRAK — Module Guide"). |
+| **[CAPSTONE-PROGRESS](INVENTRAK-docs-bundle.md)** | Delivery status per workstream, including what is intentionally unfinished (section "INVENTRAK — Capstone Progress Tracker"). |
+| **[APK-INSTALL](INVENTRAK-docs-bundle.md)** | Building and installing the Android APKs without Expo Go (section "Installing the INVENTRAK APK on Android"), plus [mobile-client/LOCAL-BUILD.md](mobile-client/LOCAL-BUILD.md). |
 | **[docs/agent-skills/](docs/agent-skills/README.md)** | Vetted agent instruction sets vendored in from four upstream projects (MIT / Apache-2.0, attribution preserved), with a record of what was rejected and why. |
 | **[docs/branding.md](docs/branding.md)** | The official Sylver palette and logo assets: the design tokens each app exports, the fill-vs-ink contrast rule, where every logo is placed, and why the artwork is never made transparent. |
 
@@ -56,7 +56,7 @@ transport. Every login attempt, lockout, MFA change and account event is
 written to a structured **audit log** (`[audit] {…}` JSONL, live in
 [Render → inventrak-api → Logs](https://dashboard.render.com)).
 
-See **[SECURITY.md](SECURITY.md)** for the full OWASP checklist →
+See **[SECURITY](INVENTRAK-docs-bundle.md#inventrak-security-architecture)** for the full OWASP checklist →
 module/endpoint/test compliance mapping (the evidence table used in the
 capstone paper).
 
@@ -279,7 +279,7 @@ npx expo start          # or: npx expo start --tunnel
 ```
 
 For a **standalone installable APK** (no Expo Go, works on any network,
-points at the live Render backend): see [`APK-INSTALL.md`](APK-INSTALL.md)
+points at the live Render backend): see [`APK-INSTALL`](INVENTRAK-docs-bundle.md) in the docs bundle
 for the full build → transfer → install → demo checklist.
 
 ### Docker (Full Stack)
@@ -307,7 +307,7 @@ A one-click **Render blueprint** (`render.yaml`) deploys the backend (running
 on **Firebase Firestore** once the two `FIREBASE_*` env vars are set) plus the
 admin dashboard static site — then point the mobile app's login-screen API URL
 at the deployed backend. Full step-by-step runbook (Firebase setup, migration,
-verification, plus Railway / Cloud Run alternates): **see [`DEPLOY.md`](DEPLOY.md)**.
+verification, plus Railway / Cloud Run alternates): **see [`DEPLOY`](INVENTRAK-docs-bundle.md#deploying-inventrak-to-production)**.
 
 ### Running Tests
 ```bash
@@ -714,7 +714,7 @@ workflows that edit data on both sides (local dev + cloud),
 repo. The included `render.yaml` creates `inventrak-api` (backend) and
 `inventrak-admin` (static site); add `FIREBASE_PROJECT_ID` +
 `FIREBASE_SERVICE_ACCOUNT_JSON` in the dashboard and everything runs on
-Firestore. See [`DEPLOY.md`](DEPLOY.md) for the complete runbook.
+Firestore. See [`DEPLOY`](INVENTRAK-docs-bundle.md#deploying-inventrak-to-production) for the complete runbook.
 
 ## CI/CD
 

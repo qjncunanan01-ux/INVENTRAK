@@ -58,6 +58,18 @@ describe('GET /api/meta — build identity', () => {
     });
   }
 
+  // The payload is public, so it names the table and the last push but not the
+  // project it lives in. A regression here is invisible in a diff but visible to
+  // anyone who reads the endpoint.
+  for (const side of [sqlite, npmfree]) {
+    test(`${side.label || 'backend'}: no infrastructure URL on the public payload`, async() => {
+      const res = await call(side.url, '/api/meta');
+      assert.equal(res.status, 200);
+      assert.equal(res.json.audit.url, null, 'audit reports the table, not the project URL');
+      assert.equal(res.json.backup.url, null, 'backup reports the table, not the project URL');
+    });
+  }
+
   test('sqlite and npm-free meta shapes match', async() => {
     const a = await call(sqlite.url, '/api/meta');
     const b = await call(npmfree.url, '/api/meta');
