@@ -79,6 +79,9 @@ cd staff-client && npx expo export --platform android   # also: mobile-client
   other probe at `/api/openapi.json` — the npm-free backends serve every read from an
   in-memory cache, so that route and a bare liveness check both stay green with the
   database gone.
+- After a deploy, run `cd backend && npm run smoke` (or `node scripts/smoke-deploy.cjs
+  <base-url>`). It checks health readiness, the contract, `/api/meta` and that all five
+  demo logins are refused. Eight checks, one exit code, no credentials needed.
 - Changing a route's shape without redeploying the backend and the clients that consume
   it is the single most expensive mistake available in this repo.
 

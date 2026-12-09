@@ -55,6 +55,11 @@ backend/data/*.tmp
 
 # Freebuff scratch workspace
 .freebuff/
+
+# Local scratch: patch files, logs and screenshots used while investigating.
+# Screenshots can show live order and customer data, so they never belong in git.
+/tmp/
+/screenshots/
 *.apk
 
 # Signing secrets (EAS keystore recovered for local release builds)
