@@ -23,6 +23,7 @@ Start here depending on what you need to know:
 | **[CAPSTONE-PROGRESS](INVENTRAK-docs-bundle.md)** | Delivery status per workstream, including what is intentionally unfinished (section "INVENTRAK — Capstone Progress Tracker"). |
 | **[APK-INSTALL](INVENTRAK-docs-bundle.md)** | Building and installing the Android APKs without Expo Go (section "Installing the INVENTRAK APK on Android"), plus [mobile-client/LOCAL-BUILD.md](mobile-client/LOCAL-BUILD.md). |
 | **[docs/agent-skills/](docs/agent-skills/README.md)** | Vetted agent instruction sets vendored in from four upstream projects (MIT / Apache-2.0, attribution preserved), with a record of what was rejected and why. |
+| **[docs/demo-walkthrough/](docs/demo-walkthrough/README.md)** | The admin-console walkthrough: 17 page captures from 26 October 2026 and the page that renders them into a 65-second video. A dated record, not live documentation. |
 | **[docs/branding.md](docs/branding.md)** | The official Sylver palette and logo assets: the design tokens each app exports, the fill-vs-ink contrast rule, where every logo is placed, and why the artwork is never made transparent. |
 
 ## Architecture
