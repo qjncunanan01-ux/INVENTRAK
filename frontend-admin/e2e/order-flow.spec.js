@@ -55,7 +55,8 @@ test.describe('Dashboard Smoke Test', () => {
     // Inventory Overview cards
     await expect(page.getByRole('button', { name: /total products/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /total inventory/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /low stock items/i })).toBeVisible();
+    // The card counts product/location cells, and its label now says so.
+    await expect(page.getByRole('button', { name: /low stock locations/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /locations/i }).first()).toBeVisible();
 
     // Sales & Orders cards
