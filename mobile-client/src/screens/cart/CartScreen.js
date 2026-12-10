@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Image, StyleSheet, Text, TouchableOpacity,
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { getInventory, imageUrl, listAllProducts, useSessionUsername } from '../../api';
+import { getInventory, imageUrl, listAllProducts, listPurchaseLimits, useSessionUsername } from '../../api';
 import { MAX_UNITS_PER_PRODUCT, useCart } from '../../cart-context';
 import { useThemeColors } from '../../theme-context';
 import Dialog from '../../Dialog';
@@ -18,11 +18,24 @@ export default function CartScreen({ navigation }) {
   const { items, itemCount, count, hydrated, setQty, removeItem, clear } = useCart();
   const [stockById, setStockById] = useState({});
   const [catalogById, setCatalogById] = useState({});
+  // Per-product purchase limit for this customer, from the server. Absent means
+  // the product has no limit, which is the normal case.
+  const [limitById, setLimitById] = useState({});
 
   useFocusEffect(useCallback(() => {
     let cancelled = false;
-    Promise.all([getInventory().catch(() => null), listAllProducts().catch(() => [])]).then(([response, products]) => {
+    Promise.all([
+      getInventory().catch(() => null),
+      listAllProducts().catch(() => []),
+      // Never let a limits failure hide the cart: an older backend answers 404.
+      listPurchaseLimits().catch(() => null),
+    ]).then(([response, products, limitsResponse]) => {
       if (cancelled) return;
+      const byId = {};
+      for (const row of (limitsResponse && limitsResponse.limits) || []) {
+        if (row && row.product_id != null) byId[Number(row.product_id)] = row;
+      }
+      setLimitById(byId);
       const inventory = response && response.data ? response.data : response;
       const stock = {};
       (inventory && inventory.items || []).forEach((row) => {
@@ -110,6 +123,17 @@ export default function CartScreen({ navigation }) {
         renderItem={({ item }) => {
           const product = catalogById[Number(item.product.id)] || item.product;
           const price = Number(product.price) || 0;
+          // What this customer may still buy of this product. Stock and the
+          // purchase limit are separate ceilings; the reachable one is lower.
+          const limit = limitById[Number(item.product.id)];
+          const limitLeft = limit ? Number(limit.remaining) : undefined;
+          const stockLeft = stockById[Number(item.product.id)];
+          const maxQty = Math.min(
+            Number.isFinite(limitLeft) ? limitLeft : Infinity,
+            stockLeft !== undefined ? stockLeft : Infinity,
+            MAX_UNITS_PER_PRODUCT,
+          );
+          const overLimit = Number.isFinite(limitLeft) && item.qty > limitLeft;
           return (
             <View style={styles.row}>
               {product.image ? (
@@ -127,6 +151,13 @@ export default function CartScreen({ navigation }) {
                       : `${stockById[Number(item.product.id)]} available`}
                   </Text>
                 )}
+                {limit ? (
+                  <Text style={[styles.meta, overLimit && styles.stockWarning]}>
+                    {overLimit
+                      ? `Limit exceeded — only ${limitLeft} more unit(s) allowed (max ${limit.max} ${limit.scope === 'per_order' ? 'per order' : `per ${limit.period === 'lifetime' ? 'customer (lifetime)' : limit.period}`}).`
+                      : `Purchase limit: ${limitLeft} of ${limit.max} unit(s) left${limit.scope === 'per_order' ? ' for this order' : ` (${limit.used} already ordered)`}.`}
+                  </Text>
+                ) : null}
                 {item.qty >= MAX_UNITS_PER_PRODUCT && Number.isFinite(MAX_UNITS_PER_PRODUCT) && (
                   <Text style={styles.stockWarning}>
                     Maximum {MAX_UNITS_PER_PRODUCT.toLocaleString()} units per product
@@ -153,6 +184,7 @@ export default function CartScreen({ navigation }) {
                         && item.qty >= stockById[Number(item.product.id)]
                         && styles.stepBtnDisabled,
                       item.qty >= MAX_UNITS_PER_PRODUCT && styles.stepBtnDisabled,
+                      limit && item.qty >= limitLeft && styles.stepBtnDisabled,
                     ]}
                     accessibilityHint={
                       item.qty >= MAX_UNITS_PER_PRODUCT
@@ -163,6 +195,12 @@ export default function CartScreen({ navigation }) {
                           : undefined
                     }
                     onPress={() => {
+                      if (limit && item.qty >= limitLeft) {
+                        const periodLabel = limit.period === 'lifetime' ? 'lifetime limit' : `per-${limit.period} purchase limit`;
+                        return showToast(
+                          `You have already ordered ${limit.used} unit(s) of ${product.name}. You can only purchase ${limitLeft} more unit(s) within the current ${periodLabel} (maximum ${limit.max}).`,
+                        );
+                      }
                       if (item.qty >= MAX_UNITS_PER_PRODUCT) return showToast(`Maximum ${MAX_UNITS_PER_PRODUCT.toLocaleString()} units per product.`);
                       const available = stockById[Number(item.product.id)];
                       if (available === undefined) return showToast('Stock is still loading. Refresh before adding more.');

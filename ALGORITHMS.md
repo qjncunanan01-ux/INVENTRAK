@@ -809,10 +809,10 @@ overstating money-at-risk accuses someone of shrinkage.
 
 ```bash
 cd backend
-npm run verify      # 823/823 across 65 test files
+npm run verify      # 845/845 across 66 test files
 ```
 
-Every test file in `src/test/` is listed in the `npm test` script — 65 files,
+Every test file in `src/test/` is listed in the `npm test` script — 66 files,
 all run. (Three of them had been left off the list, so 106 real tests were
 being skipped without anyone noticing.)
 

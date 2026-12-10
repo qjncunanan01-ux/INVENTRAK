@@ -364,6 +364,9 @@ export const listCategories = client.listCategories;
 export const getProduct = client.getProduct;
 export const getInventory = client.getInventory;
 export const listOrderInquiries = client.listOrderInquiries;
+// Per-customer purchase limits: what is left of each limited product for the
+// signed-in customer. Backed by server-side arithmetic, not a local estimate.
+export const listPurchaseLimits = client.listPurchaseLimits;
 // Back-order status for the customer's own orders (Back-Order Management).
 // The server scopes the list to the caller's OWN inquiries, so the app can map
 // it over its order cards in one request without ever seeing another

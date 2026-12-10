@@ -15,7 +15,15 @@ import { parseCsvRows, downloadCsv, priceTemplateCsv } from './products-csv';
 
 // The create/edit form's empty shape, in ONE place so create, cancel-edit and
 // clear all reset to the same thing.
-const EMPTY_FORM = { name: '', category: '', brand: '', description: '', size: '', unit: '', price: '', cost: '', image: '' };
+const EMPTY_FORM = {
+  name: '', category: '', brand: '', description: '', size: '', unit: '', price: '', cost: '', image: '',
+  // Per-customer purchase limit (catalog-orders/purchase-limits.js). Off by
+  // default so a new product sells exactly like every product did before.
+  order_limit_enabled: false,
+  max_per_customer: '',
+  limit_scope: 'across_orders',
+  limit_period: 'month',
+};
 
 // Container for the Products module: it owns all state, the API calls and the
 // derived data, and composes the presentational panels (form, bulk sheets,
@@ -264,6 +272,10 @@ export default function ProductsPage({ onLogout }) {
       // empty box, which is exactly "not costed" and round-trips as such.
       cost: product.cost === null || product.cost === undefined ? '' : String(product.cost),
       image: product.image || '',
+      order_limit_enabled: Boolean(product.order_limit_enabled),
+      max_per_customer: product.max_per_customer == null ? '' : String(product.max_per_customer),
+      limit_scope: product.limit_scope || 'across_orders',
+      limit_period: product.limit_period || 'month',
     });
     // Scroll to the edit form at the top
     setTimeout(() => {
@@ -289,6 +301,21 @@ export default function ProductsPage({ onLogout }) {
       return;
     }
     const costValue = form.cost === '' ? null : Number(form.cost);
+    // The limit is only sent when it is switched on: an off product keeps its
+    // stored maximum so turning it back on does not mean retyping the number.
+    const limitMax = Number(form.max_per_customer);
+    if (form.order_limit_enabled && (!Number.isSafeInteger(limitMax) || limitMax < 1)) {
+      setSnackbar({ open: true, message: 'Set a whole-number maximum per customer of at least 1', severity: 'warning' });
+      return;
+    }
+    const limitFields = form.order_limit_enabled
+      ? {
+        order_limit_enabled: true,
+        max_per_customer: limitMax,
+        limit_scope: form.limit_scope,
+        limit_period: form.limit_period,
+      }
+      : { order_limit_enabled: false };
     setSaving(true);
     try {
       if (editingProductId) {
@@ -296,6 +323,7 @@ export default function ProductsPage({ onLogout }) {
           name: form.name, category: form.category, brand: form.brand,
           description: form.description,
           size: form.size, unit: form.unit, price: parseFloat(form.price) || 0, cost: costValue, status: 'active', image: form.image,
+          ...limitFields,
         });
         setEditingProductId(null);
         setSnackbar({ open: true, message: 'Product updated', severity: 'success' });
@@ -304,6 +332,7 @@ export default function ProductsPage({ onLogout }) {
           name: form.name, category: form.category, brand: form.brand,
           description: form.description,
           size: form.size, unit: form.unit, price: parseFloat(form.price) || 0, cost: costValue, status: 'active', image: form.image,
+          ...limitFields,
         });
         setSnackbar({ open: true, message: 'Product created', severity: 'success' });
       }

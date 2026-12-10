@@ -13,6 +13,7 @@ const { skuForProductId, isSkuShape, handleQrProductLookup } = require('../../ca
 const { enrichInquiryRows } = require('../../catalog-orders/inquiry-helpers');
 const { stripCost, stripCostAll } = require('../../catalog-orders/product-visibility');
 const { parseCostEntry } = require('../../insights/costing');
+const { normalizeLimitConfig } = require('../../catalog-orders/purchase-limits');
 
 // The catalog is public and served with `Cache-Control: public, max-age=300`,
 // so it can be cached by a CDN or proxy. That rules out making the payload
@@ -21,7 +22,17 @@ const { parseCostEntry } = require('../../insights/costing');
 // UNCONDITIONALLY from every public product read, and admin-only cost access
 // lives on its own endpoint (GET /api/products/costs), which is authenticated
 // and never publicly cached.
-const shapeProducts = (rows) => stripCostAll(rows);
+// Purchase-limit fields are stored as 0/1 / NULL in SQLite. The contract (and
+// every client) expects a boolean and explicit defaults, so they are normalized
+// on the way out instead of shipping storage details to the apps.
+const shapeLimitFields = (row) => ({
+  ...row,
+  order_limit_enabled: Boolean(Number(row.order_limit_enabled)),
+  max_per_customer: row.max_per_customer == null ? null : Number(row.max_per_customer),
+  limit_scope: row.limit_scope || 'across_orders',
+  limit_period: row.limit_period || 'month',
+});
+const shapeProducts = (rows) => stripCostAll(rows).map(shapeLimitFields);
 
 const MAX_BULK_PRICES = 2000;
 const MAX_BULK_COSTS = 2000;
@@ -85,7 +96,7 @@ router.get('/qr/:code', authenticateToken, staffOrAdmin, async(req, res) => {
   // Strip cost unconditionally: this response goes to STAFF devices, and the
   // staff tier is deliberately not entitled to the margin (locked by
   // security.test.js, which fails if "cost" appears in this payload).
-  const products = db.prepare('SELECT * FROM products').all().map(stripCost);
+  const products = db.prepare('SELECT * FROM products').all().map(stripCost).map(shapeLimitFields);
   const stockLookup = (productId) => {
     const rows = db.prepare('SELECT l.name, s.quantity FROM stock s JOIN locations l ON s.location_id = l.id WHERE s.product_id = ?').all(productId);
     const locations = {};
@@ -124,6 +135,13 @@ const PRODUCT_INPUT = {
 // POST /api/products
 router.post('/', authenticateToken, adminOnly, validate(PRODUCT_INPUT), (req, res) => {
   const { name, category, brand, description, size, unit, price, cost, status, image, sku } = req.body;
+  // Per-customer purchase limit. Validated in one place (purchase-limits.js) so
+  // the console, the API and the checkout guard cannot disagree about what a
+  // legal configuration is.
+  const limitConfig = normalizeLimitConfig(req.body);
+  if (limitConfig.error) {
+    return res.status(400).json({ error: 'Validation failed', details: [limitConfig.error] });
+  }
   // Cost of goods (optional). Null means "not costed" — costing then skips this
   // product honestly rather than guessing (see costing.js cost_basis).
   if (cost !== undefined && cost !== null && !(Number(cost) >= 0)) {
@@ -143,8 +161,8 @@ router.post('/', authenticateToken, adminOnly, validate(PRODUCT_INPUT), (req, re
     }
     skuValue = candidate;
   }
-  const info = db.prepare('INSERT INTO products (sku, name, category, brand, description, size, unit, price, cost, status, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(skuValue, sanitizeObject(name), sanitizeObject(category), sanitizeObject(brand || ''), sanitizeObject(description || ''), sanitizeObject(size || ''), sanitizeObject(unit || 'pcs'), price, costValue, status || 'active', image || null);
+  const info = db.prepare('INSERT INTO products (sku, name, category, brand, description, size, unit, price, cost, status, image, order_limit_enabled, max_per_customer, limit_scope, limit_period) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(skuValue, sanitizeObject(name), sanitizeObject(category), sanitizeObject(brand || ''), sanitizeObject(description || ''), sanitizeObject(size || ''), sanitizeObject(unit || 'pcs'), price, costValue, status || 'active', image || null, limitConfig.config.enabled ? 1 : 0, limitConfig.config.max, limitConfig.config.scope, limitConfig.config.period);
   const newId = Number(info.lastInsertRowid);
   if (skuValue === null) {
     db.prepare('UPDATE products SET sku = ? WHERE id = ?').run(skuForProductId(newId), newId);
@@ -164,6 +182,12 @@ router.put('/:id', authenticateToken, adminOnly, validate(PRODUCT_INPUT), (req, 
   if (!existing) return res.status(404).json({ error: 'Product not found' });
 
   const { name, category, brand, description, size, unit, price, cost, status, image, sku } = req.body;
+  // Same limit validation as create; omitted fields keep their current values
+  // (partial), because this endpoint is also used for a plain detail edit.
+  const limitConfig = normalizeLimitConfig(req.body, { partial: true });
+  if (limitConfig.error) {
+    return res.status(400).json({ error: 'Validation failed', details: [limitConfig.error] });
+  }
   // Optional custom SKU on update: same validation as create. An absent/blank
   // value leaves the existing SKU untouched (labels must stay valid).
   let skuValue;
@@ -187,8 +211,17 @@ router.put('/:id', authenticateToken, adminOnly, validate(PRODUCT_INPUT), (req, 
     return res.status(400).json({ error: 'Validation failed', details: ['cost must be a non-negative number or null'] });
   }
   const costValue = cost === undefined || cost === '' ? null : (cost === null ? null : Number(cost));
-  db.prepare('UPDATE products SET name=?, category=?, brand=?, description=?, size=?, unit=?, price=?, cost=?, status=?, image=?, sku=COALESCE(?, sku), updated_at=datetime(\'now\') WHERE id=?')
-    .run(sanitizeObject(name), sanitizeObject(category), sanitizeObject(brand), sanitizeObject(description), sanitizeObject(size), sanitizeObject(unit), price, costValue, status, image || null, skuValue === undefined ? null : skuValue, req.params.id);
+  const limits = limitConfig.config;
+  db.prepare('UPDATE products SET name=?, category=?, brand=?, description=?, size=?, unit=?, price=?, cost=?, status=?, image=?, sku=COALESCE(?, sku), order_limit_enabled=COALESCE(?, order_limit_enabled), max_per_customer=CASE WHEN ? IS NULL THEN max_per_customer ELSE ? END, limit_scope=COALESCE(?, limit_scope), limit_period=COALESCE(?, limit_period), updated_at=datetime(\'now\') WHERE id=?')
+    .run(
+      sanitizeObject(name), sanitizeObject(category), sanitizeObject(brand), sanitizeObject(description), sanitizeObject(size), sanitizeObject(unit), price, costValue, status, image || null, skuValue === undefined ? null : skuValue,
+      limits.enabled === undefined ? null : (limits.enabled ? 1 : 0),
+      limits.max,
+      limits.max === null ? null : limits.max,
+      limits.scope === undefined ? null : limits.scope,
+      limits.period === undefined ? null : limits.period,
+      req.params.id,
+    );
   res.json({ ok: true });
 });
 

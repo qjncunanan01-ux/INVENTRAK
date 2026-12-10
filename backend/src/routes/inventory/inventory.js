@@ -62,7 +62,14 @@ router.get('/', (req, res) => {
     const info = criticalLevelFromMap(levelMap, p.id);
 
     return {
-      product: p,
+      // Purchase-limit fields are stored as 0/1 on SQLite; the contract says
+      // boolean, and the npm-free backend returns a boolean, so normalize here
+      // rather than leaking storage detail into two different shapes.
+      product: {
+        ...p,
+        order_limit_enabled: Boolean(Number(p.order_limit_enabled)),
+        max_per_customer: p.max_per_customer == null ? null : Number(p.max_per_customer),
+      },
       locations: detail,
       total,
       critical_level: info.criticalLevel,

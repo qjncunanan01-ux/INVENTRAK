@@ -71,7 +71,15 @@ router.get('/export/:type', authenticateToken, adminOnly, (req, res) => {
   let data;
   switch (type) {
   case 'products':
-    data = db.prepare('SELECT * FROM products WHERE status = ?').all('active');
+    // Purchase-limit flags are stored as 0/1; the export must match the
+    // catalog's boolean shape and the npm-free backend's output.
+    data = db.prepare('SELECT * FROM products WHERE status = ?').all('active').map((row) => ({
+      ...row,
+      order_limit_enabled: Boolean(Number(row.order_limit_enabled)),
+      max_per_customer: row.max_per_customer == null ? null : Number(row.max_per_customer),
+      limit_scope: row.limit_scope || 'across_orders',
+      limit_period: row.limit_period || 'month',
+    }));
     break;
   case 'inventory':
     data = db.prepare('SELECT p.name as product, l.name as location, s.quantity FROM stock s JOIN products p ON s.product_id = p.id JOIN locations l ON s.location_id = l.id WHERE p.status = ? ORDER BY p.name, l.name').all('active');
