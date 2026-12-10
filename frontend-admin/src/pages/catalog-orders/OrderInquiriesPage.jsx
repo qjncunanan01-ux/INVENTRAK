@@ -665,8 +665,28 @@ export default function OrderInquiriesPage({ onLogout }) {
                   <Typography variant="subtitle2">Cancelled by the customer</Typography>
                   <Typography variant="body2" mb={1}>
                     {details.cancelled_at ? new Date(details.cancelled_at).toLocaleString() : '—'}
-                    {details.cancellation_reason ? ` · ${details.cancellation_reason}` : ''}
                   </Typography>
+                  <Typography variant="subtitle2">Reason</Typography>
+                  <Typography variant="body2" mb={1}>{details.cancellation_reason || 'No reason recorded'}</Typography>
+                  {details.cancellation_note ? (
+                    <>
+                      <Typography variant="subtitle2">Their explanation</Typography>
+                      <Typography variant="body2" mb={1}>{details.cancellation_note}</Typography>
+                    </>
+                  ) : null}
+                  {/* Money already collected is not kept silently: the order is
+                      flagged when the customer cancelled after paying. */}
+                  {details.refund_status ? (
+                    <>
+                      <Typography variant="subtitle2">Refund</Typography>
+                      <Chip
+                        size="small"
+                        color="warning"
+                        label="Refund review needed — payment was collected"
+                        sx={{ mb: 1 }}
+                      />
+                    </>
+                  ) : null}
                 </>
               )}
               {details.payment_reference && (

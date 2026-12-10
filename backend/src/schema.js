@@ -38,6 +38,13 @@ CREATE TABLE IF NOT EXISTS products (
   cost REAL,
   status TEXT DEFAULT 'active',
   image TEXT,
+  -- Per-customer purchase limit (catalog-orders/purchase-limits.js). Off by
+  -- default: a product without a configured limit is limited only by stock and
+  -- the per-line 10,000 sanity cap. max_per_customer is NULL while disabled.
+  order_limit_enabled INTEGER DEFAULT 0,
+  max_per_customer INTEGER,
+  limit_scope TEXT DEFAULT 'across_orders',
+  limit_period TEXT DEFAULT 'month',
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );

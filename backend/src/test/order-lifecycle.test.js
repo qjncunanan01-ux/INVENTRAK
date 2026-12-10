@@ -227,16 +227,20 @@ test('cancellation: the customer cancels their own pending inquiry, once', async
     const res = await call(side.url, `/api/order-inquiries/${id}/cancel`, {
       method: 'POST',
       token: side.token.customer,
-      body: { cancellation_reason: 'Ordered the wrong pack size.' },
+      body: { cancellation_reason: 'ordered_by_mistake', cancellation_note: 'Ordered the wrong pack size.' },
     });
     assert.strictEqual(res.status, 200, `${label}: cancellation accepted`);
     assert.strictEqual(res.json.ok, true, `${label}: ok flag`);
     assert.ok(res.json.cancelled_at && !Number.isNaN(Date.parse(res.json.cancelled_at)), `${label}: timestamp returned`);
-    assert.strictEqual(res.json.cancellation_reason, 'Ordered the wrong pack size.', `${label}: reason returned`);
+    // The stored reason is the visible label, not the id: the console and the
+    // audit trail must show what the customer read on screen.
+    assert.strictEqual(res.json.cancellation_reason, 'Ordered by mistake', `${label}: reason returned`);
+    assert.strictEqual(res.json.cancellation_note, 'Ordered the wrong pack size.', `${label}: note returned`);
 
     const row = await readInquiry(side, id);
     assert.strictEqual(row.status, 'cancelled', `${label}: status stored`);
-    assert.strictEqual(row.cancellation_reason, 'Ordered the wrong pack size.', `${label}: reason stored`);
+    assert.strictEqual(row.cancellation_reason, 'Ordered by mistake', `${label}: reason stored`);
+    assert.strictEqual(row.cancellation_note, 'Ordered the wrong pack size.', `${label}: note stored`);
     const last = historyOf(row).slice(-1)[0];
     assert.strictEqual(last.status, 'cancelled', `${label}: timeline ends at cancelled`);
     assert.ok(last.by != null, `${label}: timeline records who cancelled`);
@@ -245,13 +249,13 @@ test('cancellation: the customer cancels their own pending inquiry, once', async
     const again = await call(side.url, `/api/order-inquiries/${id}/cancel`, {
       method: 'POST',
       token: side.token.customer,
-      body: { cancellation_reason: 'a different reason' },
+      body: { cancellation_reason: 'duplicate_order' },
     });
     assert.strictEqual(again.status, 200, `${label}: repeat is a no-op success`);
     assert.strictEqual(again.json.cancelled_at, res.json.cancelled_at, `${label}: original timestamp kept`);
     assert.strictEqual(
       again.json.cancellation_reason,
-      'Ordered the wrong pack size.',
+      'Ordered by mistake',
       `${label}: original reason kept`,
     );
     assert.strictEqual(shapeOf(again.json), shapeOf(res.json), `${label}: repeat response shape matches`);
@@ -271,9 +275,68 @@ test('cancellation: an approved inquiry can still be cancelled', async() => {
     const res = await call(side.url, `/api/order-inquiries/${id}/cancel`, {
       method: 'POST',
       token: side.token.customer,
+      body: { cancellation_reason: 'no_longer_needed' },
     });
     assert.strictEqual(res.status, 200, `${label}: approved inquiry cancellable`);
-    assert.strictEqual(res.json.cancellation_reason, null, `${label}: reason optional`);
+    assert.strictEqual(res.json.cancellation_reason, 'I no longer need the product', `${label}: reason stored`);
+  }
+});
+
+test('cancellation: a reason is required, from the list, and Other needs an explanation', async() => {
+  for (const [label, side] of SIDES) {
+    const placed = await place(side);
+    const id = placed.json.id;
+
+    const missing = await call(side.url, `/api/order-inquiries/${id}/cancel`, {
+      method: 'POST',
+      token: side.token.customer,
+      body: {},
+    });
+    assert.strictEqual(missing.status, 400, `${label}: no reason refused`);
+    assert.match(missing.json.details[0], /reason/i, `${label}: refusal names the reason`);
+
+    const invented = await call(side.url, `/api/order-inquiries/${id}/cancel`, {
+      method: 'POST',
+      token: side.token.customer,
+      body: { cancellation_reason: 'because' },
+    });
+    assert.strictEqual(invented.status, 400, `${label}: unknown reason refused`);
+
+    const other = await call(side.url, `/api/order-inquiries/${id}/cancel`, {
+      method: 'POST',
+      token: side.token.customer,
+      body: { cancellation_reason: 'other' },
+    });
+    assert.strictEqual(other.status, 400, `${label}: Other without an explanation refused`);
+
+    const still = await readInquiry(side, id);
+    assert.strictEqual(still.status, 'pending', `${label}: nothing was cancelled by a refused request`);
+  }
+});
+
+test('cancellation: a paid order is cancelled and flagged for refund review', async() => {
+  for (const [label, side] of SIDES) {
+    const placed = await place(side);
+    const id = placed.json.id;
+    // Take the money the way the console does (cash verification), then cancel
+    // as the customer. A backend that cannot record a cash payment here is
+    // covered by the payment suites; skip rather than assert a false premise.
+    const paid = await call(side.url, `/api/order-inquiries/${id}/payment`, {
+      method: 'PUT',
+      token: side.token.admin,
+      body: { payment_status: 'paid', amount: 10 },
+    });
+    if (paid.status !== 200) continue;
+    const res = await call(side.url, `/api/order-inquiries/${id}/cancel`, {
+      method: 'POST',
+      token: side.token.customer,
+      body: { cancellation_reason: 'better_price' },
+    });
+    assert.strictEqual(res.status, 200, `${label}: paid order cancellable`);
+    assert.strictEqual(res.json.refund_status, 'review', `${label}: flagged for refund`);
+    const row = await readInquiry(side, id);
+    assert.strictEqual(row.status, 'cancelled', `${label}: cancelled`);
+    assert.strictEqual(row.refund_status, 'review', `${label}: refund review stored`);
   }
 });
 
@@ -337,7 +400,7 @@ test('cancellation: an admin may cancel on the customer’s behalf', async() => 
     const res = await call(side.url, `/api/order-inquiries/${placed.json.id}/cancel`, {
       method: 'POST',
       token: side.token.admin,
-      body: { cancellation_reason: 'Customer phoned in the cancellation.' },
+      body: { cancellation_reason: 'no_longer_needed', cancellation_note: 'Customer phoned in the cancellation.' },
     });
     assert.strictEqual(res.status, 200, `${label}: admin cancellation accepted`);
     const row = await readInquiry(side, placed.json.id);

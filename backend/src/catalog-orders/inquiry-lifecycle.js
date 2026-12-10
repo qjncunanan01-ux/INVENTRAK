@@ -95,6 +95,54 @@ function normalizeReason(raw, { required = false, field = 'reason' } = {}) {
   return { value };
 }
 
+// The reasons the customer app offers. Stored verbatim, so the admin console
+// and the audit trail show the same words the customer picked. The ids are
+// stable strings (not list positions) so reordering the list cannot rewrite
+// history.
+const CANCELLATION_REASONS = [
+  { id: 'ordered_by_mistake', label: 'Ordered by mistake' },
+  { id: 'wrong_product', label: 'I selected the wrong product or variant' },
+  { id: 'wrong_quantity', label: 'I entered the wrong quantity' },
+  { id: 'change_order', label: 'I want to change my order' },
+  { id: 'better_price', label: 'I found a better price elsewhere' },
+  { id: 'no_longer_needed', label: 'I no longer need the product' },
+  { id: 'change_address', label: 'I want to change my delivery address' },
+  { id: 'change_payment', label: 'I want to change my payment method' },
+  { id: 'duplicate_order', label: 'I accidentally placed a duplicate order' },
+  { id: 'delivery_too_long', label: 'The estimated delivery time is too long' },
+  { id: 'other', label: 'Other (requires an explanation)' },
+];
+
+const MAX_CANCELLATION_NOTE = 500;
+
+// A cancellation now records WHAT the customer chose, not free text only: the
+// reason must come from the list, and "Other" is meaningless without an
+// explanation. Free text alone could not be counted, sorted or shown as a
+// column in the console.
+function normalizeCancellation({ reason, note } = {}) {
+  const raw = reason === undefined || reason === null ? '' : String(reason).trim();
+  if (!raw) return { error: 'Choose a cancellation reason' };
+
+  // Accept either the stored id or the visible label (older clients send the
+  // label, and an admin cancelling by hand may paste either).
+  const match = CANCELLATION_REASONS.find(
+    (item) => item.id === raw || item.label.toLowerCase() === raw.toLowerCase(),
+  );
+  if (!match) {
+    return { error: `cancellation_reason must be one of: ${CANCELLATION_REASONS.map((item) => item.id).join(', ')}` };
+  }
+
+  const explanation = note === undefined || note === null ? '' : String(note).trim();
+  if (explanation.length > MAX_CANCELLATION_NOTE) {
+    return { error: `cancellation_note must be at most ${MAX_CANCELLATION_NOTE} characters` };
+  }
+  if (match.id === 'other' && !explanation) {
+    return { error: 'Explain the reason when you choose Other' };
+  }
+
+  return { value: match.label, id: match.id, note: explanation || null };
+}
+
 function parseHistory(historyJson) {
   if (!historyJson) return [];
   try {
@@ -170,6 +218,8 @@ function checkCancellation({ from, fulfillment_method, companyDemo = false }) {
 }
 
 module.exports = {
+  MAX_CANCELLATION_NOTE,
+  normalizeCancellation,
   FULFILLMENT_METHODS,
   DEFAULT_FULFILLMENT,
   ASSIGNABLE_STATUSES,

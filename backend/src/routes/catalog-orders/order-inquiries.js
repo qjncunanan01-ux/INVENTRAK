@@ -15,10 +15,12 @@ const { ADMIN_TIER } = require('../../roles');
 const {
   normalizeFulfillment,
   normalizeReason,
+  normalizeCancellation,
   appendStatusEvent,
   checkStatusChange,
   checkCancellation,
 } = require('../../catalog-orders/inquiry-lifecycle');
+const { checkPurchaseLimits, limitOf, usedUnits } = require('../../catalog-orders/purchase-limits');
 const { audit } = require('../../audit');
 const { applyMovementEffect, restoreStockReservation } = require('../../stock-control/stock-movement-helpers');
 const { planOrderFulfillment, planAutomaticOrderFulfillment } = require('../../catalog-orders/order-fulfillment');
@@ -112,6 +114,46 @@ function releaseCompanyStock(existing, now) {
       .run(allocation.product_id, allocation.qty, 'stock-in', null, allocation.location_id, `Released reservation for customer order inquiry #${existing.id}`, now, 'order-reservation');
   }
 }
+
+// GET /api/order-inquiries/purchase-limits
+//
+// What this customer may still buy of every limited product, per product. The
+// apps show this on the product page and in the cart; the same arithmetic runs
+// again inside POST /api/order-inquiries, because a client-side warning is an
+// affordance and this endpoint is the answer.
+router.get('/purchase-limits', authenticateToken, (req, res) => {
+  const account = db.prepare('SELECT email FROM users WHERE id = ?').get(req.user.id);
+  const email = account && account.email ? String(account.email) : '';
+  const products = db.prepare(
+    `SELECT id, name, order_limit_enabled, max_per_customer, limit_scope, limit_period
+       FROM products WHERE order_limit_enabled = 1 AND status = 'active'`,
+  ).all();
+  const orders = db.prepare(
+    `SELECT id, status, created_at, user_id, customer_email, products FROM order_inquiries
+      WHERE user_id = ? OR lower(customer_email) = lower(?)`,
+  ).all(req.user.id, email);
+  const nowMs = Date.now();
+  const limits = products
+    .filter((product) => limitOf(product))
+    .map((product) => {
+      const limit = limitOf(product);
+      const used = usedUnits(orders, product.id, {
+        customer: { user_id: req.user.id, email },
+        period: limit.period,
+        nowMs,
+      });
+      return {
+        product_id: product.id,
+        name: product.name,
+        max: limit.max,
+        scope: limit.scope,
+        period: limit.period,
+        used,
+        remaining: limit.scope === 'per_order' ? limit.max : Math.max(0, limit.max - used),
+      };
+    });
+  res.json({ limits });
+});
 
 // GET /api/order-inquiries
 router.get('/policy', authenticateToken, (req, res) => {
@@ -428,27 +470,37 @@ router.post('/:id/cancel', authenticateToken, (req, res) => {
       message: 'Inquiry cancelled',
       cancelled_at: existing.cancelled_at,
       cancellation_reason: existing.cancellation_reason || null,
+      cancellation_note: existing.cancellation_note || null,
+      refund_status: existing.refund_status || null,
     });
   }
   if (verdict) return res.status(verdict.status).json({ error: verdict.error });
-  if (!SYLVER_POLICY_DEMO && existing.payment_status === 'paid') {
-    return res.status(409).json({ error: 'This order is paid. Contact the store to arrange cancellation and refund.' });
-  }
 
-  const reason = normalizeReason(req.body.cancellation_reason ?? req.body.reason, {
-    field: 'cancellation_reason',
+  // A reason is REQUIRED and comes from the shared list; "Other" additionally
+  // needs an explanation (inquiry-lifecycle.normalizeCancellation). The old
+  // free-text-only optional reason could not be counted or filtered later.
+  const cancellation = normalizeCancellation({
+    reason: req.body.cancellation_reason ?? req.body.reason,
+    note: req.body.cancellation_note ?? req.body.note,
   });
-  if (reason.error) return res.status(400).json({ error: 'Validation failed', details: [reason.error] });
+  if (cancellation.error) return res.status(400).json({ error: 'Validation failed', details: [cancellation.error] });
 
   const now = new Date().toISOString();
   const { history } = appendStatusEvent(existing.status_history, {
     status: 'cancelled',
     at: now,
     by: req.user.id,
-    reason: reason.value,
+    reason: cancellation.value,
     created_at: existing.created_at,
     current_status: existing.status,
   });
+
+  // Paid money is not silently kept: an order cancelled after collection is
+  // flagged for refund review and the console shows it. The customer is not
+  // blocked from cancelling — blocking a paid order was the bug: the store then
+  // held money for an order nobody wanted.
+  const paid = existing.payment_status === 'paid' || Number(existing.amount_paid) > 0;
+  const refundStatus = paid ? 'review' : null;
 
   const cancelOrder = db.transaction(() => {
     if (existing.inventory_reserved_at) {
@@ -456,8 +508,8 @@ router.post('/:id/cancel', authenticateToken, (req, res) => {
       db.prepare('UPDATE order_inquiries SET inventory_reserved_at = NULL, reservation_details = NULL WHERE id = ?').run(req.params.id);
     }
     db.prepare(
-      'UPDATE order_inquiries SET status = ?, status_history = ?, cancelled_at = ?, cancellation_reason = ? WHERE id = ?',
-    ).run('cancelled', JSON.stringify(history), now, reason.value, req.params.id);
+      'UPDATE order_inquiries SET status = ?, status_history = ?, cancelled_at = ?, cancellation_reason = ?, cancellation_note = ?, refund_status = COALESCE(?, refund_status) WHERE id = ?',
+    ).run('cancelled', JSON.stringify(history), now, cancellation.value, cancellation.note, refundStatus, req.params.id);
   });
   cancelOrder();
 
@@ -465,11 +517,21 @@ router.post('/:id/cancel', authenticateToken, (req, res) => {
     userId: req.user.id,
     inquiryId: Number(req.params.id),
     from: existing.status,
-    reason: reason.value,
+    reason: cancellation.value,
+    reason_id: cancellation.id,
+    note: cancellation.note,
+    refund_review: Boolean(refundStatus),
   });
   notifyInquiryStatus(existing, 'cancelled');
 
-  res.json({ ok: true, message: 'Inquiry cancelled', cancelled_at: now, cancellation_reason: reason.value });
+  res.json({
+    ok: true,
+    message: 'Inquiry cancelled',
+    cancelled_at: now,
+    cancellation_reason: cancellation.value,
+    cancellation_note: cancellation.note,
+    refund_status: refundStatus || existing.refund_status || null,
+  });
 });
 
 router.post('/:id/change-request', authenticateToken, (req, res) => {
@@ -739,6 +801,39 @@ router.post('/', validate({
       return res.status(400).json({ error: 'Validation failed', details: ['quantity per product must not exceed 10000 per inquiry'] });
     }
   }
+  // Per-customer purchase limits, checked HERE and not only in the cart. Every
+  // checkout path (another session, a second phone, a replayed request, a client
+  // that never showed the warning) arrives at this insert, so this is the one
+  // place the rule cannot be skipped. Stock is checked right after, because a
+  // quantity can be legal for the customer and impossible for the warehouse.
+  if (requestedByProduct.size) {
+    const ids = [...requestedByProduct.keys()];
+    const limitRows = db.prepare(
+      `SELECT id, name, order_limit_enabled, max_per_customer, limit_scope, limit_period
+         FROM products WHERE id IN (${ids.map(() => '?').join(',')})`,
+    ).all(...ids);
+    if (limitRows.some((row) => limitOf(row))) {
+      const customerOrders = db.prepare(
+        `SELECT id, status, created_at, user_id, customer_email, products FROM order_inquiries
+          WHERE user_id = ? OR lower(customer_email) = lower(?)`,
+      ).all(userId, cleanEmail);
+      const { errors } = checkPurchaseLimits({
+        lines,
+        products: limitRows,
+        orders: customerOrders,
+        customer: { user_id: userId, email: cleanEmail },
+        nowMs: Date.parse(now),
+      });
+      if (errors.length) {
+        return res.status(409).json({
+          error: errors[0].message,
+          code: 'purchase_limit',
+          limits: errors,
+        });
+      }
+    }
+  }
+
   for (const [productId, requested] of requestedByProduct) {
     const product = db.prepare('SELECT id, name, category, price FROM products WHERE id = ? AND status = ?').get(productId, 'active');
     if (!product) return res.status(409).json({ error: `Product ${productId} is unavailable` });

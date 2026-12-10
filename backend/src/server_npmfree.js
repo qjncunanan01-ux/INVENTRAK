@@ -38,10 +38,19 @@ const {
 const {
   normalizeFulfillment,
   normalizeReason,
+  normalizeCancellation,
   appendStatusEvent,
   checkStatusChange,
   checkCancellation,
 } = require('./catalog-orders/inquiry-lifecycle');
+// Per-customer purchase limits: same RULES as the SQLite backend, applied to
+// this backend's JSON order rows.
+const {
+  normalizeLimitConfig,
+  checkPurchaseLimits,
+  limitOf,
+  usedUnits,
+} = require('./catalog-orders/purchase-limits');
 const { computeCostingSnapshot, snapshotRow, toPublic, parseCostEntry, targetMarginPercent } = require('./insights/costing');
 const { stripCost, stripCostAll } = require('./catalog-orders/product-visibility');
 const { resolveCustomer, summarize } = require('./catalog-orders/customers');
@@ -816,6 +825,13 @@ function formatProduct(p, idx) {
     // system SKU from the positional id — the same rule the SQLite backfill
     // and seed use, so both backends surface identical skus.
     sku: pick(p['Sku'], p.sku, null) || skuForProductId(idx + 1),
+    // Per-customer purchase limit. Same shape as the SQLite row after
+    // products.js normalizes it, because the contract tests compare the two
+    // backends key by key.
+    order_limit_enabled: Boolean(Number(pick(p.order_limit_enabled, p.order_limit_enabled, 0))),
+    max_per_customer: p.max_per_customer == null ? null : Number(p.max_per_customer),
+    limit_scope: p.limit_scope || 'across_orders',
+    limit_period: p.limit_period || 'month',
     created_at: p.created_at || now,
     updated_at: p.updated_at || now,
   };
@@ -2907,6 +2923,15 @@ const server = http.createServer((req, res) => {
           status: 'active',
           Image: obj.image || '',
         };
+        // Per-customer purchase limit (catalog-orders/purchase-limits.js).
+        const limitConfig = normalizeLimitConfig(obj);
+        if (limitConfig.error) {
+          return sendJson(res, 400, { error: 'Validation failed', details: [limitConfig.error] });
+        }
+        newProduct.order_limit_enabled = limitConfig.config.enabled ? 1 : 0;
+        newProduct.max_per_customer = limitConfig.config.max;
+        newProduct.limit_scope = limitConfig.config.scope;
+        newProduct.limit_period = limitConfig.config.period;
         products.push(newProduct);
         if (skuValue === null) {
           newProduct.Sku = skuForProductId(products.length);
@@ -3174,6 +3199,20 @@ const server = http.createServer((req, res) => {
         p['Cost'] = obj.cost === undefined || obj.cost === '' ? null : (obj.cost === null ? null : Number(obj.cost));
         p['status'] = obj.status ?? null;
         p['Image'] = obj.image ?? null;
+        // Purchase limit: omitted fields keep their stored values, so editing a
+        // description here cannot switch a limit back on or off.
+        const limitConfig = normalizeLimitConfig(obj, { partial: true });
+        if (limitConfig.error) {
+          return sendJson(res, 400, { error: 'Validation failed', details: [limitConfig.error] });
+        }
+        if (limitConfig.config.enabled !== undefined) {
+          p.order_limit_enabled = limitConfig.config.enabled ? 1 : 0;
+        }
+        if (limitConfig.config.max !== null && limitConfig.config.max !== undefined) {
+          p.max_per_customer = limitConfig.config.max;
+        }
+        if (limitConfig.config.scope !== undefined) p.limit_scope = limitConfig.config.scope;
+        if (limitConfig.config.period !== undefined) p.limit_period = limitConfig.config.period;
         // QR identification: optional custom SKU on update, mirroring the
         // SQLite backend (same validation; absent/blank leaves the stored
         // SKU untouched so printed labels stay valid).
@@ -4711,6 +4750,39 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  // What this customer may still buy of every limited product.
+  if (req.method === 'GET' && url.split('?')[0] === '/api/order-inquiries/purchase-limits') {
+    return requireAuth(req, res, false, (req, res) => {
+      const account = users.find((user) => Number(user.id) === Number(req.user.id));
+      const email = account && account.email ? String(account.email) : '';
+      const products = readJSON(productsFile) || [];
+      const orders = readJSON(orderFile) || [];
+      const nowMs = Date.now();
+      const limits = [];
+      products.forEach((row, index) => {
+        const product = { ...row, id: index + 1 };
+        if (!isProductActive(row)) return;
+        const limit = limitOf(product);
+        if (!limit) return;
+        const used = usedUnits(orders, product.id, {
+          customer: { user_id: req.user.id, email },
+          period: limit.period,
+          nowMs,
+        });
+        limits.push({
+          product_id: product.id,
+          name: product['Product Name'] || product.name,
+          max: limit.max,
+          scope: limit.scope,
+          period: limit.period,
+          used,
+          remaining: limit.scope === 'per_order' ? limit.max : Math.max(0, limit.max - used),
+        });
+      });
+      return sendJson(res, 200, { limits });
+    });
+  }
+
   if (req.method === 'GET' && url.split('?')[0] === '/api/order-inquiries') {
     return requireAuth(req, res, false, (req, res) => {
       const parsed = new URL(url, 'http://localhost');
@@ -4742,6 +4814,10 @@ const server = http.createServer((req, res) => {
         // (null when the order predates account stamping), status_history is the
         // JSON status-timeline string (null when the row predates tracking).
         user_id: o.user_id === undefined || o.user_id === null || o.user_id === '' ? null : Number(o.user_id),
+        // Cancellation detail (SQLite parity): the note and the refund marker
+        // read back as null for an order that was never cancelled.
+        cancellation_note: o.cancellation_note === undefined || o.cancellation_note === '' ? null : o.cancellation_note,
+        refund_status: o.refund_status === undefined || o.refund_status === '' ? null : o.refund_status,
         status_history: o.status_history === undefined || o.status_history === '' ? null : o.status_history,
         // Order lifecycle (SQLite parity): rows created before these fields
         // existed read back as a pickup with no reason, which is the truth for
@@ -5101,31 +5177,37 @@ const server = http.createServer((req, res) => {
             message: 'Inquiry cancelled',
             cancelled_at: order.cancelled_at || null,
             cancellation_reason: order.cancellation_reason || null,
+            cancellation_note: order.cancellation_note || null,
+            refund_status: order.refund_status || null,
           });
         }
         if (verdict) return sendJson(res, verdict.status, { error: verdict.error });
-        if (!SYLVER_POLICY_DEMO && order.payment_status === 'paid') {
-          return sendJson(res, 409, { error: 'This order is paid. Contact the store to arrange cancellation and refund.' });
-        }
-        const reason = normalizeReason(obj.cancellation_reason ?? obj.reason, {
-          field: 'cancellation_reason',
+        // Reason required, from the shared list; "Other" needs an explanation.
+        const cancellation = normalizeCancellation({
+          reason: obj.cancellation_reason ?? obj.reason,
+          note: obj.cancellation_note ?? obj.note,
         });
-        if (reason.error) {
-          return sendJson(res, 400, { error: 'Validation failed', details: [reason.error] });
+        if (cancellation.error) {
+          return sendJson(res, 400, { error: 'Validation failed', details: [cancellation.error] });
         }
         const now = new Date().toISOString();
         const { history } = appendStatusEvent(order.status_history, {
           status: 'cancelled',
           at: now,
           by: req.user.id,
-          reason: reason.value,
+          reason: cancellation.value,
           created_at: order.created_at,
           current_status: order.status,
         });
+        // Money already collected is marked for refund review, not kept silently
+        // and not a reason to refuse the cancellation.
+        const paid = order.payment_status === 'paid' || Number(order.amount_paid) > 0;
         order.status = 'cancelled';
         order.status_history = JSON.stringify(history);
         order.cancelled_at = now;
-        order.cancellation_reason = reason.value;
+        order.cancellation_reason = cancellation.value;
+        order.cancellation_note = cancellation.note;
+        if (paid) order.refund_status = 'review';
         if (order.inventory_reserved_at) {
           releaseOrderStock(order, now);
           order.inventory_reserved_at = null;
@@ -5138,7 +5220,9 @@ const server = http.createServer((req, res) => {
           ok: true,
           message: 'Inquiry cancelled',
           cancelled_at: now,
-          cancellation_reason: reason.value,
+          cancellation_reason: cancellation.value,
+          cancellation_note: cancellation.note,
+          refund_status: order.refund_status || null,
         });
       });
     });
@@ -5469,6 +5553,24 @@ const server = http.createServer((req, res) => {
         const available = item ? Number(item.total) || 0 : 0;
         if (available < requested) {
           return sendJson(res, 409, { error: `Not enough stock for ${p['Product Name'] || p.name}`, product_id: productId, available, requested });
+        }
+      }
+      // Per-customer purchase limits, checked before the order is stored. Stock
+      // is checked first because an out-of-stock product has no quantity to
+      // limit; both refusals are honest and the customer sees the specific one.
+      if (requestedByProduct.size) {
+        const limitRows = rawCatalog.map((row, index) => ({ ...row, id: index + 1 }));
+        if (limitRows.some((row) => limitOf(row))) {
+          const { errors } = checkPurchaseLimits({
+            lines,
+            products: limitRows,
+            orders,
+            customer: { user_id: userId, email: obj.customer_email },
+            nowMs: Date.parse(now),
+          });
+          if (errors.length) {
+            return sendJson(res, 409, { error: errors[0].message, code: 'purchase_limit', limits: errors });
+          }
         }
       }
       // Resolve the Customer Record BEFORE building the row so the inquiry can

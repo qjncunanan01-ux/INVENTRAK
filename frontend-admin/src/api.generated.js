@@ -168,7 +168,9 @@ export function createApiClient({ baseUrl = "", getToken = () => null } = {}) {
   paymongoWebhook: (body) => request('POST', '/api/webhooks/paymongo', { body }),
   // PUT /api/order-inquiries/{id} — Update an order through its preparation and fulfillment lifecycle
   updateOrderInquiry: ({ id }, body) => request('PUT', '/api/order-inquiries/{id}', { params: { id }, body }),
-  // POST /api/order-inquiries/{id}/cancel — Cancel an unpaid order (customer-initiated)
+  // GET /api/order-inquiries/purchase-limits — What this customer may still buy of each limited product
+  listPurchaseLimits: (_) => request('GET', '/api/order-inquiries/purchase-limits', {  }),
+  // POST /api/order-inquiries/{id}/cancel — Cancel an order (customer-initiated)
   cancelOrderInquiry: ({ id }, body) => request('POST', '/api/order-inquiries/{id}/cancel', { params: { id }, body }),
   // PUT /api/order-inquiries/{id}/delivery-booking — Record a customer-booked Lalamove delivery
   submitDeliveryBooking: ({ id }, body) => request('PUT', '/api/order-inquiries/{id}/delivery-booking', { params: { id }, body }),

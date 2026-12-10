@@ -18,7 +18,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { apiPost, cancelOrderInquiry, listBackOrders, listOrderInquiries, submitDeliveryBooking, useSessionUsername } from '../../api';
-import Dialog from '../../Dialog';
 import EmptyState from '../../EmptyState';
 import { useThemeColors } from '../../theme-context';
 
@@ -39,6 +38,23 @@ const STATUS_TABS = [
 // pending or approved order can be cancelled in production. The button is hidden elsewhere, and
 // the server refuses it anyway — this is affordance, not the guard.
 const CANCELLABLE = COMPANY_DEMO ? ['pending', 'approved', 'preparing'] : ['pending', 'approved'];
+
+// The reason list. The server validates against the same ids
+// (catalog-orders/inquiry-lifecycle.js) and stores the visible label, so the
+// console shows exactly what the customer read here.
+const CANCELLATION_REASONS = [
+  { id: 'ordered_by_mistake', label: 'Ordered by mistake' },
+  { id: 'wrong_product', label: 'I selected the wrong product or variant' },
+  { id: 'wrong_quantity', label: 'I entered the wrong quantity' },
+  { id: 'change_order', label: 'I want to change my order' },
+  { id: 'better_price', label: 'I found a better price elsewhere' },
+  { id: 'no_longer_needed', label: 'I no longer need the product' },
+  { id: 'change_address', label: 'I want to change my delivery address' },
+  { id: 'change_payment', label: 'I want to change my payment method' },
+  { id: 'duplicate_order', label: 'I accidentally placed a duplicate order' },
+  { id: 'delivery_too_long', label: 'The estimated delivery time is too long' },
+  { id: 'other', label: 'Other (requires an explanation)' },
+];
 
 const FULFILLMENT_LABELS = { pickup: 'Pickup at store', courier: 'Courier delivery' };
 const LALAMOVE_PICKUP_ADDRESS = '23-B Mohawk Street, Concepcion Uno, Marikina City';
@@ -82,11 +98,15 @@ export default function InquiryHistoryScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState('all');
   const [search, setSearch] = useState('');
-  // Cancellation flow: the card asks once, through the shared cross-platform
-  // Dialog (Alert.alert is a no-op on RN-web), then reloads the list.
+  // Cancellation flow: reason -> confirmation -> submit, through a Modal
+  // (Alert.alert is a no-op on RN-web), then reloads the list.
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelNote, setCancelNote] = useState('');
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelDetails, setCancelDetails] = useState('');
+  // 'reason' -> 'confirm': the customer sees what will be sent before it is.
+  const [cancelStep, setCancelStep] = useState('reason');
   const [changeTarget, setChangeTarget] = useState(null);
   const [changeMessage, setChangeMessage] = useState('');
   const [returnTarget, setReturnTarget] = useState(null);
@@ -127,15 +147,19 @@ export default function InquiryHistoryScreen({ navigation }) {
   // Cancelling goes through the lifecycle endpoint, never through a status PUT
   // (a customer has no business writing arbitrary statuses). Defined AFTER
   // fetchData because it reloads the list afterwards.
-  const doCancel = useCallback(async(cancellationReason) => {
-    if (!cancelTarget) return;
+  const doCancel = useCallback(async() => {
+    if (!cancelTarget || !cancelReason) return;
     setCancelBusy(true);
     try {
       await cancelOrderInquiry({ id: cancelTarget.id }, {
-        ...(cancellationReason ? { cancellation_reason: cancellationReason } : {}),
+        cancellation_reason: cancelReason,
+        ...(cancelDetails.trim() ? { cancellation_note: cancelDetails.trim() } : {}),
       });
       setCancelTarget(null);
       setCancelNote('');
+      setCancelReason('');
+      setCancelDetails('');
+      setCancelStep('reason');
       await fetchData();
     } catch (err) {
       // Shown in the dialog body so the customer sees WHY it was refused (e.g.
@@ -144,7 +168,7 @@ export default function InquiryHistoryScreen({ navigation }) {
     } finally {
       setCancelBusy(false);
     }
-  }, [cancelTarget, fetchData]);
+  }, [cancelTarget, cancelReason, cancelDetails, fetchData]);
 
   const sendChangeRequest = async() => {
     if (!changeTarget || !changeMessage.trim()) return setRequestError('Describe what you need changed.');
@@ -718,7 +742,7 @@ export default function InquiryHistoryScreen({ navigation }) {
               <Text style={styles.date}>{new Date(item.created_at).toLocaleString()}</Text>
               {(CANCELLABLE.includes(item.status) && (COMPANY_DEMO || item.payment_status !== 'paid')) || (COMPANY_DEMO && item.status === 'fulfilled' && item.fulfillment_method === 'pickup') ? (
                 <TouchableOpacity
-                  onPress={() => { setCancelNote(''); setCancelTarget(item); }}
+                  onPress={() => { setCancelNote(''); setCancelReason(''); setCancelDetails(''); setCancelStep('reason'); setCancelTarget(item); }}
                   style={styles.cancelBtn}
                   accessibilityRole="button"
                   accessibilityLabel={`Cancel order ${item.id}`}
@@ -749,24 +773,89 @@ export default function InquiryHistoryScreen({ navigation }) {
         <Text style={styles.newInquiryText}>+ Shop products</Text>
       </TouchableOpacity>
 
-      {/* Cancellation confirmation. Cross-platform Dialog (not Alert.alert,
-          which is a no-op on RN-web). The reason is optional here because the
-          business has not asked for a mandatory one; whatever the customer
-          types is stored with the cancellation. */}
-      <Dialog
-        visible={!!cancelTarget}
-        title="Cancel this order?"
-        body={
-          cancelNote
-            ? cancelNote
-            : `Order #${cancelTarget ? cancelTarget.id : ''} will be cancelled and the store notified. This cannot be undone — you would need to place a new order.`
-        }
-        confirmLabel={cancelBusy ? 'Cancelling…' : 'Yes, cancel it'}
-        cancelLabel="Keep it"
-        confirmDanger
-        onConfirm={() => { if (!cancelBusy) doCancel(''); }}
-        onCancel={() => { setCancelTarget(null); setCancelNote(''); }}
-      />
+      {/* Cancellation: reason (required) -> confirmation -> submit. A Modal, not
+          Alert.alert, because the reason list must be selectable and Alert is a
+          no-op on RN-web. */}
+      <Modal
+        visible={Boolean(cancelTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => { if (!cancelBusy) { setCancelTarget(null); setCancelNote(''); setCancelStep('reason'); } }}
+      >
+        <View style={styles.formBackdrop}>
+          <View style={styles.formCard}>
+            {cancelStep === 'reason' ? (
+              <>
+                <Text style={styles.formTitle}>Why are you cancelling?</Text>
+                <Text style={styles.formHint}>
+                  Order #{cancelTarget ? cancelTarget.id : ''}. Choose a reason — the store
+                  uses it to improve, so it is required.
+                </Text>
+                <View style={styles.reasonChoices}>
+                  {CANCELLATION_REASONS.map((reason) => (
+                    <TouchableOpacity
+                      key={reason.id}
+                      style={[styles.reasonChoice, cancelReason === reason.id && styles.reasonChoiceActive]}
+                      onPress={() => { setCancelReason(reason.id); setCancelNote(''); }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: cancelReason === reason.id }}
+                    >
+                      <Text style={[styles.reasonChoiceText, cancelReason === reason.id && styles.reasonChoiceTextActive]}>
+                        {reason.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  style={styles.formInput}
+                  multiline
+                  value={cancelDetails}
+                  onChangeText={setCancelDetails}
+                  placeholder={cancelReason === 'other' ? 'Explain the reason (required)' : 'Anything else we should know? (optional)'}
+                  maxLength={500}
+                />
+                {cancelNote ? <Text style={styles.formError}>{cancelNote}</Text> : null}
+                <TouchableOpacity
+                  style={[styles.paymentBtn, (!cancelReason || (cancelReason === 'other' && !cancelDetails.trim())) && styles.disabledBtn]}
+                  disabled={!cancelReason || (cancelReason === 'other' && !cancelDetails.trim())}
+                  onPress={() => setCancelStep('confirm')}
+                >
+                  <Text style={styles.paymentBtnText}>Continue</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => { setCancelTarget(null); setCancelNote(''); }}>
+                  <Text style={styles.modalCancel}>Keep my order</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <Text style={styles.formTitle}>Cancel order #{cancelTarget ? cancelTarget.id : ''}?</Text>
+                <Text style={styles.formHint}>
+                  Reason: {(CANCELLATION_REASONS.find((reason) => reason.id === cancelReason) || {}).label}
+                  {cancelDetails.trim() ? `\nDetails: ${cancelDetails.trim()}` : ''}
+                </Text>
+                <Text style={styles.formHint}>
+                  This cancels the order and tells the store. It cannot be undone — you
+                  would need to place a new order. If you already paid, the store marks
+                  it for refund review.
+                </Text>
+                {cancelNote ? <Text style={styles.formError}>{cancelNote}</Text> : null}
+                <TouchableOpacity
+                  style={[styles.paymentBtn, cancelBusy && styles.disabledBtn]}
+                  disabled={cancelBusy}
+                  onPress={() => { if (!cancelBusy) doCancel(); }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Confirm cancellation"
+                >
+                  <Text style={styles.paymentBtnText}>{cancelBusy ? 'Cancelling…' : 'Yes, cancel this order'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity disabled={cancelBusy} onPress={() => setCancelStep('reason')}>
+                  <Text style={styles.modalCancel}>Back</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={Boolean(changeTarget)} transparent animationType="fade" onRequestClose={() => setChangeTarget(null)}>
         <View style={styles.formBackdrop}>
@@ -864,6 +953,7 @@ const createStyles = (colors) => StyleSheet.create({
   cancelBtnText: { color: colors.error, fontSize: 12, fontWeight: '700' },
   paymentBtn: { alignItems: 'center', backgroundColor: colors.brandPrimary, borderRadius: 8, marginTop: 10, paddingHorizontal: 12, paddingVertical: 10 },
   paymentBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  disabledBtn: { opacity: 0.45 },
   requestBtn: { alignSelf: 'flex-start', borderColor: colors.brandPrimary, borderRadius: 8, borderWidth: 1, marginTop: 8, paddingHorizontal: 10, paddingVertical: 7 },
   requestBtnText: { color: colors.brandPrimary, fontSize: 12, fontWeight: '700' },
   formBackdrop: { alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.48)', flex: 1, justifyContent: 'center', padding: 22 },

@@ -2985,14 +2985,61 @@
         }
       }
     },
+    "/api/order-inquiries/purchase-limits": {
+      "get": {
+        "tags": [
+          "Order Inquiries"
+        ],
+        "operationId": "listPurchaseLimits",
+        "summary": "What this customer may still buy of each limited product",
+        "description": "Per-product remaining quantity for the signed-in customer, from the same rules the checkout uses (catalog-orders/purchase-limits). Cancelled and rejected orders do not count. Used by the product page and the cart to warn before checkout.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remaining quantity per limited product",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "limits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "product_id": { "type": "integer" },
+                          "name": { "type": "string" },
+                          "max": { "type": "integer" },
+                          "scope": { "type": "string", "enum": ["per_order", "across_orders"] },
+                          "period": { "type": "string", "enum": ["order", "day", "week", "month", "lifetime"] },
+                          "used": { "type": "integer" },
+                          "remaining": { "type": "integer" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/api/order-inquiries/{id}/cancel": {
       "post": {
         "tags": [
           "Order Inquiries"
         ],
         "operationId": "cancelOrderInquiry",
-        "summary": "Cancel an unpaid order (customer-initiated)",
-        "description": "The customer can cancel their own unpaid order while pending or approved, or an admin can cancel on their behalf. Paid orders need store assistance because refunds are not automated. Repeating cancellation is idempotent. A stock reservation is released when an eligible order is cancelled.",
+        "summary": "Cancel an order (customer-initiated)",
+        "description": "The customer can cancel their own pending or approved order, or an admin can cancel on their behalf. A reason from GET /api/order-inquiries/cancellation-reasons is required; 'other' also requires cancellation_note. Orders already being prepared, fulfilled or delivered are refused with 409 — the customer is told to contact the store. An order cancelled after payment is flagged refund_status='review'. Repeating cancellation is idempotent, and a stock reservation is released.",
         "security": [
           {
             "bearerAuth": []
@@ -3009,16 +3056,36 @@
           }
         ],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "cancellation_reason"
+                ],
                 "properties": {
                   "cancellation_reason": {
                     "type": "string",
+                    "description": "A reason id from GET /api/order-inquiries/cancellation-reasons (the visible label is also accepted). Stored as the label, shown to the business.",
+                    "enum": [
+                      "ordered_by_mistake",
+                      "wrong_product",
+                      "wrong_quantity",
+                      "change_order",
+                      "better_price",
+                      "no_longer_needed",
+                      "change_address",
+                      "change_payment",
+                      "duplicate_order",
+                      "delivery_too_long",
+                      "other"
+                    ]
+                  },
+                  "cancellation_note": {
+                    "type": "string",
                     "maxLength": 500,
-                    "description": "Optional reason, stored with the cancellation and shown to the business."
+                    "description": "Optional explanation. Required when cancellation_reason is 'other'."
                   }
                 }
               }
@@ -5931,6 +5998,27 @@
             "type": "string",
             "nullable": true,
             "description": "Stable product identifier encoded in the printed QR tag (system default PRD-000001; custom codes allowed). The QR payload itself is INVENTRAK:PROD:<id> â€” the sku is display/back-compat only."
+          },
+          "order_limit_enabled": {
+            "type": "boolean",
+            "description": "Whether this product has a per-customer purchase limit."
+          },
+          "max_per_customer": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Maximum units one customer may buy in the configured scope and period. Null while the limit is off."
+          },
+          "limit_scope": {
+            "type": "string",
+            "enum": ["per_order", "across_orders"],
+            "description": "per_order caps a single basket; across_orders caps the total over the period."
+          },
+          "limit_period": {
+            "type": "string",
+            "enum": ["order", "day", "week", "month", "lifetime"],
+            "description": "The restriction window for across_orders limits."
           }
         }
       },
@@ -5987,6 +6075,25 @@
           "sku": {
             "type": "string",
             "description": "Custom SKU (3-32 chars: A-Z, 0-9, dashes). Omit to get the deterministic system SKU (PRD-<padded id>). Cannot be cleared once set â€” reprint the tag instead."
+          },
+          "order_limit_enabled": {
+            "type": "boolean",
+            "description": "Turn the per-customer purchase limit on or off for this product. Omit on a partial edit to leave it as it is."
+          },
+          "max_per_customer": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Required when order_limit_enabled is true."
+          },
+          "limit_scope": {
+            "type": "string",
+            "enum": ["per_order", "across_orders"]
+          },
+          "limit_period": {
+            "type": "string",
+            "enum": ["order", "day", "week", "month", "lifetime"]
           }
         }
       },
@@ -7700,7 +7807,18 @@
           "cancellation_reason": {
             "type": "string",
             "nullable": true,
-            "description": "Optional reason the customer gave when cancelling."
+            "description": "The reason the customer chose when cancelling (the visible label from the reason list)."
+          },
+          "cancellation_note": {
+            "type": "string",
+            "nullable": true,
+            "description": "The customer's own explanation, stored next to the chosen reason."
+          },
+          "refund_status": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["review", null],
+            "description": "'review' when the order was cancelled after money was collected."
           },
           "created_at": {
             "type": "string"
@@ -10187,6 +10305,17 @@
           "cancellation_reason": {
             "type": "string",
             "nullable": true
+          },
+          "cancellation_note": {
+            "type": "string",
+            "nullable": true,
+            "description": "The customer's own words, stored next to the chosen reason."
+          },
+          "refund_status": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["review", null],
+            "description": "'review' when the order was cancelled after payment was collected, so the console shows it in the refund queue."
           }
         }
       }

@@ -140,6 +140,29 @@ const productColumns = db.prepare('PRAGMA table_info(products)').all();
 if (!productColumns.some(c => c.name === 'image')) {
   db.exec('ALTER TABLE products ADD COLUMN image TEXT');
 }
+// Per-customer purchase limits (catalog-orders/purchase-limits.js). Additive and
+// off by default: an existing catalog keeps selling exactly as it did until an
+// admin turns a limit on for a product.
+if (!productColumns.some(c => c.name === 'order_limit_enabled')) {
+  db.exec('ALTER TABLE products ADD COLUMN order_limit_enabled INTEGER DEFAULT 0');
+}
+if (!productColumns.some(c => c.name === 'max_per_customer')) {
+  db.exec('ALTER TABLE products ADD COLUMN max_per_customer INTEGER');
+}
+if (!productColumns.some(c => c.name === 'limit_scope')) {
+  db.exec("ALTER TABLE products ADD COLUMN limit_scope TEXT DEFAULT 'across_orders'");
+}
+if (!productColumns.some(c => c.name === 'limit_period')) {
+  db.exec("ALTER TABLE products ADD COLUMN limit_period TEXT DEFAULT 'month'");
+}
+// Cancellation detail: the customer's explanation next to the chosen reason, and
+// a refund marker for an order cancelled after payment was collected. Additive.
+if (!inquiryColumns.some(c => c.name === 'cancellation_note')) {
+  db.exec('ALTER TABLE order_inquiries ADD COLUMN cancellation_note TEXT');
+}
+if (!inquiryColumns.some(c => c.name === 'refund_status')) {
+  db.exec('ALTER TABLE order_inquiries ADD COLUMN refund_status TEXT');
+}
 
 // QR product identification: products gain a stable human-readable SKU used by
 // printed labels and by the QR lookup endpoint (which also accepts the tag
