@@ -61,6 +61,17 @@ Metro export, not a test suite:
 cd staff-client && npx expo export --platform android   # also: mobile-client
 ```
 
+To walk every routed screen as Owner and as Admin, with a screenshot per screen and a
+failure on any console or page error:
+
+```bash
+cd frontend-admin && npx vite preview --port 4173 &
+cd frontend-admin && npx playwright test e2e/module-sweep.spec.js --reporter=list
+```
+
+It needs the local API on `localhost:4001` and is deliberately not in CI (CI pins the
+three specs it runs). Screenshots land in `tmp/qa/`.
+
 ## Deploy reality
 
 - **EAS cloud Android builds are quota-blocked until 1 Oct 2026.** Don't try to fix a
