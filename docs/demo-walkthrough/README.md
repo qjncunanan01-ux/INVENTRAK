@@ -32,18 +32,21 @@ what it looks like now.
    shelf vs system, branch locations, till, stock movement, stock adjustments,
    stock transfers, products, scan and stock, order inquiries, reports, approvals,
    audit trail, backup and restore, system settings, security.
-3. Mask the customer, email and delivery columns in the order-screen image before
+3. Crop the top 68 rows off each capture before saving it — the browser's tabs,
+   address bar and bookmark folders. The frames here are 1536x796 for that reason,
+   and the builder draws each image from its own row 0, so a capture with the strip
+   left on would show it in the video too.
+4. Mask the customer, email and delivery columns in the order-screen image before
    it is saved here, not only in the video: the JPEG is published as it is.
-4. Save each one as `frames/NN-<screen>.jpg` (the names and captions live in the
+5. Save each one as `frames/NN-<screen>.jpg` (the names and captions live in the
    `slides` array in `index.html`) and update the date in the title and in the
    intro card.
 
-## What else is visible in these frames
+## What else is visible
 
-Every capture is the whole browser window, so it includes the address bar and the
-desktop's bookmark folders. The Reports frame also shows the store's own sales
-totals. None of that is personal data, but all of it is public once published —
-take a fresh set from a clean browser profile if that matters.
+The browser's tabs, address bar and bookmark folders are cut off every frame, so
+this folder does not publish them. The Reports frame does still show the store's
+own sales totals. That is business data, and this folder is public.
 
 `docs/` is published to GitHub Pages by `.github/workflows/docs.yml`, so this
 folder is reachable at `https://qjncunanan01-ux.github.io/INVENTRAK/demo-walkthrough/`
