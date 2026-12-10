@@ -12,7 +12,9 @@
 //
 // The exit code is always 0. The job is already red; a second red step that says
 // "could not post" only buries the failure that matters.
-const webhook = process.env.OPS_ALERT_WEBHOOK || '';
+// .trim(): a webhook URL pasted into the GitHub secret box can carry a trailing
+// newline, and some services answer 404 for that instead of saying "bad URL".
+const webhook = (process.env.OPS_ALERT_WEBHOOK || '').trim();
 const job = process.env.OPS_ALERT_JOB || 'nightly ops check';
 const runUrl = process.env.OPS_ALERT_RUN_URL || '';
 
@@ -53,7 +55,16 @@ async function main() {
       console.log(`Alert sent (${res.status}).`);
     } else {
       const body = await res.text();
-      console.log(`Alert NOT sent: HTTP ${res.status} ${body.slice(0, 200)}`);
+      // Print the host, never the path: the path is the secret. A 404 here means
+      // the URL is wrong or the webhook was deleted, not that the check failed.
+      let host = 'unparseable';
+      try {
+        host = new URL(webhook).host;
+      } catch {
+        /* keep the label */
+      }
+      console.log(`Alert NOT sent: HTTP ${res.status} from ${host} — ${body.slice(0, 200)}`);
+      console.log('Check that the secret is the full incoming-webhook URL, copied after the webhook was created.');
     }
   } catch (err) {
     console.log(`Alert NOT sent: ${err.message}`);

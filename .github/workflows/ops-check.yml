@@ -47,6 +47,9 @@ jobs:
 
   smoke:
     name: Deployed API smoke test
+    # A test dispatch proves the webhook; it should not also fire five demo
+    # logins at production, which is what the live check does on purpose.
+    if: ${{ !inputs.test_alert }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +73,7 @@ jobs:
 
   backup-freshness:
     name: Backup freshness
+    if: ${{ !inputs.test_alert }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
