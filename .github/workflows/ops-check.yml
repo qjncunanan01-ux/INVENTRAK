@@ -20,8 +20,31 @@ on:
     # 03:17 UTC daily — off the hour so it does not queue behind the crowd.
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: Send one test message to OPS_ALERT_WEBHOOK and skip the live checks
+        type: boolean
+        default: false
 
 jobs:
+  test-alert:
+    # Proves the webhook reaches a person without waiting for a real failure.
+    # Run it from the Actions tab: Nightly Ops Check -> Run workflow -> tick the
+    # box. Only the alert job runs, so production is not touched.
+    name: Test alert
+    if: inputs.test_alert
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Send the test message
+        env:
+          OPS_ALERT_WEBHOOK: ${{ secrets.OPS_ALERT_WEBHOOK }}
+          OPS_ALERT_JOB: test message (setup check)
+          OPS_ALERT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/notify-failure.cjs
+        working-directory: ./backend
+
   smoke:
     name: Deployed API smoke test
     runs-on: ubuntu-latest
@@ -39,16 +62,11 @@ jobs:
       - name: Tell a person this check failed
         if: failure()
         env:
-          WEBHOOK: ${{ secrets.OPS_ALERT_WEBHOOK }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          if [ -z "$WEBHOOK" ]; then
-            echo 'No OPS_ALERT_WEBHOOK secret set — this red run is the only alarm.'
-            exit 0
-          fi
-          BODY=$(printf '{"text":"INVENTRAK smoke check failed: %s"}' "$RUN_URL")
-          curl -fsS -m 20 -X POST "$WEBHOOK" -H 'Content-Type: application/json' -d "$BODY" \
-            || echo 'Webhook post failed — the red run still stands.'
+          OPS_ALERT_WEBHOOK: ${{ secrets.OPS_ALERT_WEBHOOK }}
+          OPS_ALERT_JOB: smoke test (${{ github.job }})
+          OPS_ALERT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/notify-failure.cjs
+        working-directory: ./backend
 
   backup-freshness:
     name: Backup freshness
@@ -67,13 +85,8 @@ jobs:
       - name: Tell a person this check failed
         if: failure()
         env:
-          WEBHOOK: ${{ secrets.OPS_ALERT_WEBHOOK }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          if [ -z "$WEBHOOK" ]; then
-            echo 'No OPS_ALERT_WEBHOOK secret set — this red run is the only alarm.'
-            exit 0
-          fi
-          BODY=$(printf '{"text":"INVENTRAK backup freshness check failed: %s"}' "$RUN_URL")
-          curl -fsS -m 20 -X POST "$WEBHOOK" -H 'Content-Type: application/json' -d "$BODY" \
-            || echo 'Webhook post failed — the red run still stands.'
+          OPS_ALERT_WEBHOOK: ${{ secrets.OPS_ALERT_WEBHOOK }}
+          OPS_ALERT_JOB: backup freshness (${{ github.job }})
+          OPS_ALERT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/notify-failure.cjs
+        working-directory: ./backend

@@ -86,7 +86,11 @@ cd staff-client && npx expo export --platform android   # also: mobile-client
   Run the drill against a copy of the database (`INVENTRAK_DB_PATH=/tmp/drill.db`) before you run it
   on the production one.
 - `OPS_ALERT_WEBHOOK` (repository secret) is how a failed nightly check reaches a person instead of
-  a red tab: both `ops-check.yml` jobs post the run link to it, and no-op when the secret is unset.
+  a red tab. Value: a Slack or Discord incoming-webhook URL. Both `ops-check.yml` jobs post the run
+  link to it on failure, and no-op when the secret is unset. `backend/scripts/notify-failure.cjs`
+  picks the body shape (Slack `text`, Discord `content`) and never fails the job twice. To prove it
+  end to end without waiting for a real failure: Actions → Nightly Ops Check → Run workflow → tick
+  `test_alert`.
 - After a deploy, run `cd backend && npm run smoke` (or `node scripts/smoke-deploy.cjs
   <base-url>`). It checks health readiness, the contract, `/api/meta` and that all five
   demo logins are refused. Eight checks, one exit code, no credentials needed.
