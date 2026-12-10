@@ -58,14 +58,19 @@ export function deriveDashboard({
     ? items.reduce((sum, item) => sum + (Number(item.total) || 0), 0)
     : (summaryData.totalStock || 0);
 
-  // 3. Low stock location entries (< 80)
+  // 3. Low-stock location entries. The rule is the backend's: a product at a
+  // location is low when its quantity is below that product's critical level,
+  // the same comparison /api/inventory?low_stock=true makes. This used to be a
+  // hardcoded "< 80", which is why the card read 240 while the alert engine
+  // held 56 — it counted cells against a number the settings never used. The
+  // card and the chip both say "locations" now, so the label matches the count.
   let lowStockCount = 0;
   items.forEach(item => {
-    if (item.locations) {
-      Object.values(item.locations).forEach(qty => {
-        if (Number(qty) < 80) lowStockCount++;
-      });
-    }
+    const level = Number(item.critical_level) > 0 ? Number(item.critical_level) : 80;
+    const cells = item.locations ? Object.values(item.locations) : [item.total];
+    cells.forEach(qty => {
+      if (Number(qty) < level) lowStockCount++;
+    });
   });
   if (lowStockCount === 0 && summaryData.lowStockItems) {
     lowStockCount = summaryData.lowStockItems;

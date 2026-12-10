@@ -11,8 +11,10 @@ name: Nightly Ops Check
 # every 10 minutes, and the smoke check deliberately attempts five demo logins,
 # which would bury the audit trail under 720 entries a day.
 #
-# A red run here is the alarm. It arrives as a GitHub notification to the repo
-# owner; if that is not enough, add a step that posts elsewhere.
+# A red run here is the alarm, and each job also posts the failure to
+# OPS_ALERT_WEBHOOK when that secret is set (Slack, Discord, or any endpoint that
+# takes {"text": "…"}). With no secret the step prints a line and passes, so the
+# workflow stays green-to-configure and the red run remains the fallback.
 on:
   schedule:
     # 03:17 UTC daily — off the hour so it does not queue behind the crowd.
@@ -34,6 +36,20 @@ jobs:
       - name: Check the live deployment
         run: cd backend && npm run smoke
 
+      - name: Tell a person this check failed
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.OPS_ALERT_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo 'No OPS_ALERT_WEBHOOK secret set — this red run is the only alarm.'
+            exit 0
+          fi
+          BODY=$(printf '{"text":"INVENTRAK smoke check failed: %s"}' "$RUN_URL")
+          curl -fsS -m 20 -X POST "$WEBHOOK" -H 'Content-Type: application/json' -d "$BODY" \
+            || echo 'Webhook post failed — the red run still stands.'
+
   backup-freshness:
     name: Backup freshness
     runs-on: ubuntu-latest
@@ -47,3 +63,17 @@ jobs:
 
       - name: Check the newest snapshot is recent
         run: cd backend && npm run backup:freshness
+
+      - name: Tell a person this check failed
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.OPS_ALERT_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo 'No OPS_ALERT_WEBHOOK secret set — this red run is the only alarm.'
+            exit 0
+          fi
+          BODY=$(printf '{"text":"INVENTRAK backup freshness check failed: %s"}' "$RUN_URL")
+          curl -fsS -m 20 -X POST "$WEBHOOK" -H 'Content-Type: application/json' -d "$BODY" \
+            || echo 'Webhook post failed — the red run still stands.'

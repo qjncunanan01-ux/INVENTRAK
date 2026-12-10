@@ -80,6 +80,13 @@ cd staff-client && npx expo export --platform android   # also: mobile-client
   other probe at `/api/openapi.json` — the npm-free backends serve every read from an
   in-memory cache, so that route and a bare liveness check both stay green with the
   database gone.
+- **A backup nobody restored is a belief.** `cd backend && npm run restore:drill -- --username owner
+  --password '…'` downloads the newest snapshot, prints what it holds against what the API serves,
+  and stops. Add `--confirm` to restore it through `POST /api/admin/restore` and re-read the counts.
+  Run the drill against a copy of the database (`INVENTRAK_DB_PATH=/tmp/drill.db`) before you run it
+  on the production one.
+- `OPS_ALERT_WEBHOOK` (repository secret) is how a failed nightly check reaches a person instead of
+  a red tab: both `ops-check.yml` jobs post the run link to it, and no-op when the secret is unset.
 - After a deploy, run `cd backend && npm run smoke` (or `node scripts/smoke-deploy.cjs
   <base-url>`). It checks health readiness, the contract, `/api/meta` and that all five
   demo logins are refused. Eight checks, one exit code, no credentials needed.
