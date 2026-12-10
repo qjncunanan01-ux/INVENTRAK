@@ -37,8 +37,10 @@ what it looks like now.
    address bar and bookmark folders. The frames here are 1536x796 for that reason,
    and the builder draws each image from its own row 0, so a capture with the strip
    left on would show it in the video too.
-4. Mask the customer, email and delivery columns in the order-screen image before
-   it is saved here, not only in the video: the JPEG is published as it is.
+4. Mask two things in the images themselves, not only in the video, because the
+   JPEGs are published as they are: the customer and delivery columns on the order
+   screen, and the peso sales totals on the Dashboard ("Total sales") and on
+   Reports ("Total sales").
 5. Save each one as `frames/NN-<screen>.jpg` (the names and captions live in the
    `slides` array in `index.html`) and update the date in the title and in the
    intro card.
@@ -46,8 +48,9 @@ what it looks like now.
 ## What else is visible
 
 The browser's tabs, address bar and bookmark folders are cut off every frame, so
-this folder does not publish them. The Reports frame does still show the store's
-own sales totals. That is business data, and this folder is public.
+this folder does not publish them. The store's peso sales totals are covered on the
+Dashboard and Reports frames, the two screens where revenue appears. Product names,
+stock counts and order statuses are still visible, and they are not personal data.
 
 `docs/` is published to GitHub Pages by `.github/workflows/docs.yml`, so this
 folder is reachable at `https://qjncunanan01-ux.github.io/INVENTRAK/demo-walkthrough/`
