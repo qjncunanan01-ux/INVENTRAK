@@ -26,7 +26,7 @@ const SLOW_COLOR = colors.warning;
 const ORDER_STATUS_COLORS = [colors.warning, brand.greenDark, colors.error];
 
 // ─── Stock value + stock per location (live point-in-time) ───
-export function InventoryAnalyticsSection({ isExecutive, productValueData, locationStockData }) {
+export function InventoryAnalyticsSection({ moneyVisible, productValueData, locationStockData }) {
   return (
     // Wrapper (was a bare fragment) so the visual-regression baseline can snap
     // the whole section by testid instead of guessing a parent from the heading
@@ -37,8 +37,8 @@ export function InventoryAnalyticsSection({ isExecutive, productValueData, locat
         <Grid item xs={12} md={6}>
           <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt, borderRadius: 3 }}>
             <Typography variant="h6" mb={2} fontWeight={700}>Top Products by Stock Value</Typography>
-            {!isExecutive ? (
-              <NoData msg="Executive Access Required (Owner / Super Admin Only)" />
+            {!moneyVisible ? (
+              <NoData msg="Admins Only" />
             ) : productValueData.length > 0 ? (
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={productValueData} margin={{ bottom: 30 }}>
@@ -140,7 +140,7 @@ export function VelocitySection({ rangeValue, onRangeChange, fastMovingData, slo
 export function SalesOrdersSection({
   rangeValue,
   onRangeChange,
-  isExecutive,
+  moneyVisible,
   isStaffRole,
   monthlySalesChartData,
   orderStatusPieData,
@@ -164,8 +164,8 @@ export function SalesOrdersSection({
         <Grid item xs={12} md={7}>
           <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt, borderRadius: 3 }}>
             <Typography variant="h6" mb={2} fontWeight={700}>Monthly Sales Value</Typography>
-            {!isExecutive ? (
-              <NoData msg="Executive Access Required (Owner / Super Admin Only)" />
+            {!moneyVisible ? (
+              <NoData msg="Admins Only" />
             ) : monthlySalesChartData.length > 0 ? (
               <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={monthlySalesChartData}>
@@ -183,7 +183,7 @@ export function SalesOrdersSection({
           <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt, borderRadius: 3 }}>
             <Typography variant="h6" mb={2} fontWeight={700}>Order Status Summary</Typography>
             {isStaffRole ? (
-              <NoData msg="Admin / Executive Access Required" />
+              <NoData msg="Admins Only" />
             ) : orderStatusPieData.length > 0 ? (
               <ResponsiveContainer width="100%" height={260}>
                 <PieChart>

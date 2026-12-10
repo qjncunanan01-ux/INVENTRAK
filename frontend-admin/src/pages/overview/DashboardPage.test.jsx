@@ -133,7 +133,8 @@ describe('DashboardPage data wiring', () => {
   });
 
   test('Total Registered Customers card renders the account base from the summary', async() => {
-    // Executive role (owner) — the account base is executive-only, so render
+    // Owner — the account base is part of the dashboard for every role that
+    // can open it, so render
     // as owner to see the raw count. The card shows it verbatim (0 stays 0 —
     // never a payer-name fallback).
     mockRole = 'owner';
@@ -161,8 +162,11 @@ describe('DashboardPage data wiring', () => {
     }, { timeout: 2000 });
   });
 
-  test('Total Registered Customers is masked for a role without executive oversight', async() => {
-    mockRole = 'admin'; // admin tier: NOT executive → account base hidden
+  test('Total Registered Customers is visible to an Admin — the API serves it to them', async() => {
+    // This card used to be masked for Admin by an isManagement() check that the
+    // backend does not share. /api/analytics/summary returns the count to every
+    // role that can open the page, so masking it hid nothing.
+    mockRole = 'admin';
     apiGet.mockImplementation((url) => {
       const byUrl = {
         '/api/analytics/summary': { customersRegistered: 12, customersServed: 5 },
@@ -178,15 +182,48 @@ describe('DashboardPage data wiring', () => {
     });
     renderPage();
 
-    // The value must never render raw for non-executives; the card shows the
-    // masked placeholder instead (the label text embeds the lock emoji).
     await waitFor(() => {
       expect(screen.getByText('Total Registered Customers')).toBeInTheDocument();
     });
     await waitFor(() => {
-      expect(screen.getAllByText(/Executive Only/).length).toBeGreaterThan(0);
+      expect(screen.getByText('12')).toBeInTheDocument();
+    }, { timeout: 2000 });
+    expect(screen.queryByText(/Admins Only/)).not.toBeInTheDocument();
+  });
+
+  // The regression this file used to lock the other way round: an Admin was
+  // shown a masked total here while /api/products/costs handed the same role
+  // every unit cost. The backend is the one rule (canSeeMoney === ADMIN_TIER),
+  // so the dashboard shows the amount to an Admin and masks only below it.
+  test('an Admin sees the peso totals, because the backend calls Admin a money role', async() => {
+    mockRole = 'admin';
+    apiGet.mockImplementation((url) => {
+      const byUrl = {
+        '/api/analytics/summary': {
+          totalSales: 999999,
+          monthlySalesValue: 5000,
+          monthlyTransactions: 3,
+          customersServed: 5,
+          customersRegistered: 12,
+        },
+        '/api/inventory': { items: [], locations: [] },
+        '/api/products': [],
+        '/api/locations': [],
+        '/api/order-inquiries': [],
+        '/api/sales': [],
+        '/api/stock-movements': [],
+        '/api/alerts': [],
+        '/api/reports?days=90': { dailySales: [] },
+      };
+      return Promise.resolve(byUrl[url] !== undefined ? byUrl[url] : []);
     });
-    expect(screen.queryByText('12')).not.toBeInTheDocument();
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('P999,999')).toBeInTheDocument();
+    }, { timeout: 4000 });
+    expect(screen.queryByText(/Admins Only/)).not.toBeInTheDocument();
+    mockRole = 'admin';
   });
 
   // Money is role-gated (see src/roles.js): a role WITHOUT revenue visibility
@@ -237,11 +274,11 @@ describe('DashboardPage data wiring', () => {
     await waitFor(() => {
       expect(screen.getByText('Sales This Month')).toBeInTheDocument();
       // Both peso KPI cards show the mask, never the amount.
-      expect(screen.getAllByText(/Executive Only/i).length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByText(/Admins Only/i).length).toBeGreaterThanOrEqual(2);
     }, { timeout: 4000 });
     expect(screen.queryByText('P12,340')).not.toBeInTheDocument();
     // The revenue-bearing charts are replaced by an explicit placeholder.
-    expect(screen.getAllByText(/Executive Access Required/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Admins Only/i).length).toBeGreaterThanOrEqual(3);
     // Fast/slow movers fall back to the public summary's ranked lists (the
     // raw ledger is role-blocked for staff). recharts labels don't render in
     // jsdom's 0x0 ResponsiveContainer, so assert the empty-state placeholder

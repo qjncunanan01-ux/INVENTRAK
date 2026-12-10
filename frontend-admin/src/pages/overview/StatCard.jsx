@@ -6,7 +6,7 @@ import { colors } from '../../theme';
 // It is a plain paper surface (border + one accent edge) rather than a
 // translucent glass tile, so the KPI row reads crisply on a projector and
 // numbers keep full contrast instead of sitting on a translucent wash.
-export default function StatCard({ panel, loading, onClick, masked = false, maskLabel = 'Executive Access Only' }) {
+export default function StatCard({ panel, loading, onClick, masked = false, maskLabel = 'Admins Only' }) {
   // `masked` renders the placeholder for roles without financial or executive
   // visibility.
   const display = masked ? MONEY_MASK : panel.value;

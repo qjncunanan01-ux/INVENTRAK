@@ -14,7 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import FormulaBanner from '../../components/FormulaBanner';
 import RangeFilter from '../../components/RangeFilter';
 import { DEFAULT_RANGE, isWithinRange, resolveRange } from '../../dateRange';
-import { isManagement } from '../../roles';
+import { canSeeMoney } from '../../roles';
 import { apiGet, getCurrentUser } from '../../api';
 import { colors } from '../../theme';
 import usePageTitle from '../../hooks/usePageTitle';
@@ -55,9 +55,14 @@ export default function DashboardPage({ user, onLogout }) {
   };
 
   const userRole = getCurrentUser()?.role || user?.role || 'admin';
-  const isExecutive = isManagement(userRole); // owner & super_admin ONLY (full financial oversight)
+  // One money rule for the whole app: canSeeMoney() in src/roles.js, the mirror
+  // of backend/src/roles.js. The backend settles it — GET /api/products/costs is
+  // admin-only (costing.test.js proves admin is allowed and staff/customer are
+  // not) and the product list carries prices — so Admin IS a money role. The
+  // old isManagement() mask here hid from Admin a total the API had already
+  // handed it, while Products showed the same role every cost and margin.
+  const moneyVisible = canSeeMoney(userRole);
   const isStaffRole = userRole === 'staff';
-  const moneyVisible = isExecutive;
   const [summary, setSummary] = useState({
     totalProducts: 0, totalStock: 0, lowStockItems: 0, totalLocations: 0,
     pendingInquiries: 0, totalSales: 0, totalMovements: 0, activeAlerts: 0,
@@ -510,17 +515,15 @@ export default function DashboardPage({ user, onLogout }) {
           'This Month    = Σ total_amount where sale month = current month   ·   Transactions = sale count',
           'Orders to Process = inquiries with status "pending"   ·   Alerts = active low-stock / expiry entries',
         ]}
-        note="Peso values are executive-only (Owner / Super Admin) — other roles see the count, never the amount."
+        note="Peso values follow one rule: Admin, Super Admin and Owner see them; Inventory Staff never see an amount."
       />
       <Grid container spacing={2} sx={{ mt: 0.25 }}>
         {panels.slice(4, 8).map((panel, index) => {
-          // Customers Served is account-based (executive oversight per the
-          // role split); Total Registered Customers is the account base, so
-          // both stay executive-only. Money cards stay executive-only too.
-          const isMasked =
-            panel.key === 'customers' || panel.key === 'customersRegistered'
-              ? !isExecutive
-              : Boolean(panel.money) && !isExecutive;
+          // Only money is masked, and only by canSeeMoney. The customer counts
+          // used to be masked for Admin too, but /api/analytics/summary serves
+          // them to every role that can open this page, and Orders shows Admin
+          // the same customers by name — hiding the number hid nothing.
+          const isMasked = Boolean(panel.money) && !moneyVisible;
           return (
             <Grid item xs={12} sm={6} md={3} key={panel.label}>
               <StatCard
@@ -529,7 +532,7 @@ export default function DashboardPage({ user, onLogout }) {
                 onClick={handleCardClick}
                 index={index + 4}
                 masked={isMasked}
-                maskLabel={isMasked ? 'Executive Only' : ''}
+                maskLabel={isMasked ? 'Admins Only' : ''}
               />
             </Grid>
           );
@@ -539,7 +542,7 @@ export default function DashboardPage({ user, onLogout }) {
       <SectionLabel>Stock & Activity</SectionLabel>
       <Grid container spacing={2}>
         {panels.slice(8).map((panel, index) => {
-          const isMasked = panel.key === 'monthlySalesTx' && !isExecutive;
+          const isMasked = panel.key === 'monthlySalesTx' && !moneyVisible;
           return (
             <Grid item xs={12} sm={6} md={3} key={panel.label}>
               <StatCard
@@ -548,7 +551,7 @@ export default function DashboardPage({ user, onLogout }) {
                 onClick={handleCardClick}
                 index={index + 8}
                 masked={isMasked}
-                maskLabel={isMasked ? 'Executive Only' : ''}
+                maskLabel={isMasked ? 'Admins Only' : ''}
               />
             </Grid>
           );
@@ -557,7 +560,7 @@ export default function DashboardPage({ user, onLogout }) {
 
       {/* ─── Charts ─── */}
       <InventoryAnalyticsSection
-        isExecutive={isExecutive}
+        moneyVisible={moneyVisible}
         productValueData={productValueData}
         locationStockData={locationStockData}
       />
@@ -572,7 +575,7 @@ export default function DashboardPage({ user, onLogout }) {
       <SalesOrdersSection
         rangeValue={salesOrdersRange}
         onRangeChange={setSalesOrdersRange}
-        isExecutive={isExecutive}
+        moneyVisible={moneyVisible}
         isStaffRole={isStaffRole}
         monthlySalesChartData={monthlySalesChartData}
         orderStatusPieData={orderStatusPieData}
