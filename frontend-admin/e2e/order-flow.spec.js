@@ -118,20 +118,24 @@ test.describe('Dashboard Smoke Test', () => {
 });
 
 test.describe('Navigation & Role-Based Access', () => {
-  test('admin sees all nav sections', async ({ page }) => {
+  test('owner sees seven rows, with governance and account folded', async ({ page }) => {
+    // loginAsAdmin signs in with the Owner demo account.
     await loginAsAdmin(page);
 
-    // All sections should be visible
-    await expect(navLink(page, /dashboard/i)).toBeVisible();
-    await expect(navLink(page, /stock levels/i)).toBeVisible();
-    await expect(navLink(page, /stock movement/i)).toBeVisible();
-    await expect(navLink(page, /products/i)).toBeVisible();
-    await expect(navLink(page, /^orders$/i)).toBeVisible();
+    // The seven visible rows: daily work, plus Branch Locations and Reports.
+    for (const name of [/^dashboard$/i, /^orders$/i, /products/i, /payments/i, /branch locations/i, /till/i, /reports/i]) {
+      await expect(navLink(page, name)).toBeVisible();
+    }
+
+    // The counting screens belong to staff now.
+    await expect(navLink(page, /stock levels/i)).toHaveCount(0);
+    await expect(navLink(page, /stock movement/i)).toHaveCount(0);
+
+    // The set-once tools are folded, not deleted. Approvals shares the
+    // Governance group with audit, backup and settings.
+    await expect(navLink(page, /security/i)).toHaveCount(0);
+    await page.getByRole('button', { name: /^governance/i }).click();
     await expect(navLink(page, /approvals/i)).toBeVisible();
-    // The Account group (Accounts & Permissions, Security) starts collapsed for
-    // owner/super admin by design, so its links are not in the DOM until the
-    // group is opened — asserting them without opening it tested the default
-    // collapse state, not whether the section exists.
     await page.getByRole('button', { name: /^account/i }).click();
     await expect(navLink(page, /security/i)).toBeVisible();
   });
@@ -139,10 +143,13 @@ test.describe('Navigation & Role-Based Access', () => {
   test('staff sees limited nav (no Approvals, no Products, no Security)', async ({ page }) => {
     await loginAsStaff(page);
 
-    // Staff see the daily inventory modules they legitimately work with.
+    // Staff see the four daily inventory modules they legitimately work with.
     await expect(navLink(page, /stock levels/i)).toBeVisible();
     await expect(navLink(page, /scan & stock/i)).toBeVisible();
-    await expect(navLink(page, /shelf vs system/i)).toBeVisible();
+    await expect(navLink(page, /stock movement/i)).toBeVisible();
+    // Shelf vs System and Stock Transfers are buttons on the Stock Levels page
+    // now, so neither is a nav row.
+    await expect(navLink(page, /shelf vs system/i)).toHaveCount(0);
 
     // Admin-only surfaces are not offered at all — absent from the DOM, not
     // merely hidden: money (Dashboard, Till), catalog, and governance.
@@ -169,7 +176,9 @@ test.describe('Navigation & Role-Based Access', () => {
   test('navigate to Inventory page', async ({ page }) => {
     await loginAsAdmin(page);
 
-    await navLink(page, /stock levels/i).click();
+    // Stock Levels is staff-only in the sidebar now; the route itself is open,
+    // so the owner reaches it by URL (and the counting screens stayed staff's).
+    await page.goto('/inventory');
     await page.waitForURL('**/inventory', { timeout: 5_000 });
     // Inventory page has a search field and product table
     await expect(page.getByRole('textbox', { name: /search products/i })).toBeVisible({ timeout: 5_000 });
@@ -202,9 +211,9 @@ test.describe('Navigation & Role-Based Access', () => {
       await page.waitForTimeout(300);
 
       // Sidebar should collapse (labels hidden) or expand (labels visible)
-      const inventoryLink = navLink(page, /stock levels/i);
+      const productsLink = navLink(page, /products/i);
       // After toggle, the link text might be hidden (mini mode) or visible
-      const isVisible = await inventoryLink.isVisible();
+      const isVisible = await productsLink.isVisible();
       // Toggle back
       await toggleBtn.click();
       await page.waitForTimeout(300);
@@ -273,7 +282,7 @@ test.describe('Order Inquiries Page', () => {
 test.describe('Inventory Page', () => {
   test('inventory page loads with product data', async ({ page }) => {
     await loginAsAdmin(page);
-    await navLink(page, /stock levels/i).click();
+    await page.goto('/inventory');
     await page.waitForURL('**/inventory', { timeout: 5_000 });
 
     // Search field (MUI TextField uses label)

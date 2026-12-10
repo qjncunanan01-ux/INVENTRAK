@@ -10,6 +10,12 @@
 export const ADMIN_TIER = ['admin', 'super_admin', 'owner'];
 export const MANAGEMENT_TIER = ['super_admin', 'owner'];
 export const STAFF_TIER = ['staff', ...ADMIN_TIER];
+// Nav-only tier: the counting, scanning and stock-request screens. Staff run
+// them daily; the admin tiers reach the same records through the dashboard,
+// orders, products, till and approvals, so those links are not repeated in the
+// admin sidebar. This mirrors STAFF_TIER's meaning in the backend, which still
+// lets an admin call these routes — it only trims the menu.
+export const STAFF_ONLY = ['staff'];
 
 import { brand } from './theme';
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ADMIN_TIER, MANAGEMENT_TIER, STAFF_TIER, canSeeMoney, isAdminTier, isManagement, roleMeta } from './roles';
+import { ADMIN_TIER, MANAGEMENT_TIER, STAFF_ONLY, STAFF_TIER, canSeeMoney, isAdminTier, isManagement, roleMeta } from './roles';
 
 // These tiers are a mirror of backend/src/roles.js. The backend suite proves
 // the server side; these lock the frontend side so a divergence (e.g. hiding
@@ -15,6 +15,11 @@ describe('role tiers', () => {
 
   test('the staff tier is staff plus every admin-tier role', () => {
     expect([...STAFF_TIER].sort()).toEqual(['admin', 'owner', 'staff', 'super_admin']);
+  });
+
+  test('the nav-only staff tier is staff alone, so it shares no role with the money policy', () => {
+    expect([...STAFF_ONLY]).toEqual(['staff']);
+    for (const role of ADMIN_TIER) expect(STAFF_ONLY).not.toContain(role);
   });
 });
 

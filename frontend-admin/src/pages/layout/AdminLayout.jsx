@@ -4,14 +4,12 @@ import MenuOutlined from '@mui/icons-material/MenuOutlined';
 import MenuOpenOutlined from '@mui/icons-material/MenuOpenOutlined';
 import AssessmentOutlined from '@mui/icons-material/AssessmentOutlined';
 import CameraAltOutlined from '@mui/icons-material/CameraAltOutlined';
-import CompareArrowsOutlined from '@mui/icons-material/CompareArrowsOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined';
 import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined';
 import PointOfSaleOutlined from '@mui/icons-material/PointOfSaleOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
-import RuleOutlined from '@mui/icons-material/RuleOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import LocationOnOutlined from '@mui/icons-material/LocationOnOutlined';
 import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
@@ -25,7 +23,7 @@ import CloudDownloadOutlined from '@mui/icons-material/CloudDownloadOutlined';
 import WarehouseOutlined from '@mui/icons-material/WarehouseOutlined';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { getCurrentUser, getMeta } from '../../api';
-import { ADMIN_TIER, STAFF_TIER, MANAGEMENT_TIER, roleMeta } from '../../roles';
+import { ADMIN_TIER, STAFF_ONLY, MANAGEMENT_TIER, roleMeta } from '../../roles';
 import { brandSidebar, colors, company } from '../../theme';
 import Breadcrumbs from '../../components/Breadcrumbs';
 
@@ -39,10 +37,15 @@ import Breadcrumbs from '../../components/Breadcrumbs';
 // role spec (see src/roles.js):
 //
 //   ADMIN_TIER (admin, super_admin, owner) — day-to-day business operations.
-//   MANAGEMENT_TIER (super_admin, owner) — reporting, audit, backup and system
-//     configuration in addition to daily operations.
-//   STAFF_TIER (staff + the admin tiers) — the daily inventory modules staff
-//     legitimately need: stock levels, movements, counts, requests, scanning.
+//   MANAGEMENT_TIER (super_admin, owner) — reporting, audit, backup, account
+//     grants and system configuration in addition to daily operations.
+//   STAFF_ONLY (staff) — the daily counting, scanning and stock-request
+//     screens. An Admin does not get them in the menu: they reach the same
+//     records through the dashboard, orders, products, till and approvals, and
+//     a 15-row sidebar was most of the screen. The backend still accepts an
+//     admin on those routes, so a bookmark keeps working.
+//
+// Each account sees only its own work: staff 6 modules, admin 8, owner 19.
 //
 // Inventory Staff deliberately do NOT get the dashboard, reports, optimization
 // or any money surface — the spec forbids them from viewing sales, prices,
@@ -50,6 +53,25 @@ import Breadcrumbs from '../../components/Breadcrumbs';
 // same split, so this is defense in depth rather than the only gate.
 // Exported so the structure guard (pages/navSections.test.js) can assert the
 // per-section page folders mirror these sections.
+// Each account sees only its own work, and the menu stays inside the 8-row
+// guidance:
+//
+//   Staff         4 links — Scan & Stock, Stock Levels, Stock Movement,
+//                 Stock Adjustments. Shelf vs System and Stock Transfers are
+//                 buttons on the Stock Levels page, where that work starts.
+//   Admin         7 links — the daily money and order flow, plus approvals and
+//                 their own security. No counting screens (staff own them) and
+//                 no Branch Locations (an owner view).
+//   Owner/Super   8 links — the admin set, plus Reports, plus Branch Locations,
+//                 with Governance and Account folded: the five rarely used
+//                 tools (audit, backup, settings, accounts) sit one click away.
+//
+// Tiers (see src/roles.js):
+//   ADMIN_TIER (admin, super_admin, owner) — day-to-day business operations.
+//   MANAGEMENT_TIER (super_admin, owner) — reporting, audit, backup, account
+//     grants, locations and system configuration.
+//   STAFF_ONLY (staff) — the daily counting, scanning and stock-request screens.
+//     The backend still accepts an admin on those routes; only the menu trims.
 export const NAV_SECTIONS = [
   {
     label: 'Overview',
@@ -61,15 +83,15 @@ export const NAV_SECTIONS = [
       { label: 'Orders', path: '/orders', Icon: ShoppingCartOutlined, roles: ADMIN_TIER },
       { label: 'Products', path: '/products', Icon: Inventory2Outlined, roles: ADMIN_TIER },
       { label: 'Payments', path: '/payments', Icon: PaymentsOutlined, roles: ADMIN_TIER },
-      { label: 'Scan & Stock', path: '/scan-stock', Icon: CameraAltOutlined, roles: STAFF_TIER },
+      { label: 'Scan & Stock', path: '/scan-stock', Icon: CameraAltOutlined, roles: STAFF_ONLY },
     ],
   },
   {
     label: 'Inventory',
     items: [
-      { label: 'Stock Levels', path: '/inventory', Icon: WarehouseOutlined, roles: STAFF_TIER },
-      { label: 'Shelf vs System', path: '/reconciliation', Icon: RuleOutlined, roles: STAFF_TIER },
-      { label: 'Branch Locations', path: '/locations', Icon: LocationOnOutlined, roles: ADMIN_TIER },
+      { label: 'Stock Levels', path: '/inventory', Icon: WarehouseOutlined, roles: STAFF_ONLY },
+      // Locations are a read-only overview of the branches, not stock work.
+      { label: 'Branch Locations', path: '/locations', Icon: LocationOnOutlined, roles: MANAGEMENT_TIER },
     ],
   },
   {
@@ -77,13 +99,10 @@ export const NAV_SECTIONS = [
     items: [
       // The Till takes MONEY, so it is admin-tier only. POST /api/sales is
       // adminOnly on both backends and the role policy is explicit that staff
-      // handle counts, scanning and requests but "NO money". Offering staff a
-      // link they cannot use would be a button that always 403s — the exact
-      // affordance lie this nav is supposed to avoid.
+      // handle counts, scanning and requests but "NO money".
       { label: 'Till', path: '/till', Icon: PointOfSaleOutlined, roles: ADMIN_TIER },
-      { label: 'Stock Movement', path: '/stock-movement', Icon: SwapHorizOutlined, roles: STAFF_TIER },
-      { label: 'Stock Adjustments', path: '/stock-adjustments', Icon: TuneOutlined, roles: STAFF_TIER },
-      { label: 'Stock Transfers', path: '/stock-transfers', Icon: CompareArrowsOutlined, roles: STAFF_TIER },
+      { label: 'Stock Movement', path: '/stock-movement', Icon: SwapHorizOutlined, roles: STAFF_ONLY },
+      { label: 'Stock Adjustments', path: '/stock-adjustments', Icon: TuneOutlined, roles: STAFF_ONLY },
     ],
   },
   {
@@ -104,10 +123,10 @@ export const NAV_SECTIONS = [
   {
     label: 'Account',
     items: [
-      // Accounts & Permissions: the account/role surface the role spec puts in
-      // management hands. An Admin may open it (the list is admin-tier) but the
-      // page disables every grant the backend would refuse.
-      { label: 'Accounts & Permissions', path: '/accounts', Icon: ManageAccountsOutlined, roles: ADMIN_TIER },
+      // Account and access decisions belong in management hands. An Admin could
+      // open the page, but every grant was disabled because the backend refuses
+      // it — a link that mostly explained its own refusals.
+      { label: 'Accounts & Permissions', path: '/accounts', Icon: ManageAccountsOutlined, roles: MANAGEMENT_TIER },
       { label: 'Security', path: '/security', Icon: SecurityOutlined, roles: ADMIN_TIER },
     ],
   },
@@ -130,7 +149,10 @@ function NavContent({ collapsed = false, onNavigate, uiBuild, apiBuild }) {
   const sectionIdsPrefix = useId();
   const role = getCurrentUser()?.role || 'admin';
   const navSectionsStorageKey = `${NAV_SECTIONS_STORAGE_KEY}.${role}`;
-  const defaultCollapsedSections = role === 'admin' ? ['Stock Control', 'Account'] : ['Account'];
+  // Admin's menu is seven rows, so nothing starts folded. Owner and Super Admin
+  // keep Governance and Account folded: five set-once tools (audit, backup,
+  // settings, accounts) should not sit beside daily work.
+  const defaultCollapsedSections = role === 'admin' ? [] : ['Governance', 'Account'];
   const [collapsedSections, setCollapsedSections] = useState(() => {
     try {
       const saved = localStorage.getItem(navSectionsStorageKey);

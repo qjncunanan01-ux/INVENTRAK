@@ -142,33 +142,36 @@ describe('AdminLayout role-based nav (staff vs admin)', () => {
     localStorage.clear();
   });
 
-  test('admin sees the marketplace workflow first and can expand stock operations', () => {
+  test('admin sees exactly its seven daily modules', () => {
     mockUser = { role: 'admin' };
     setViewport(true);
-    renderLayout();
-    for (const label of ['Orders', 'Products', 'Payments', 'Stock Levels', 'Shelf vs System', 'Branch Locations', 'Approvals', 'Security']) {
-      expect(screen.getByText(label)).toBeInTheDocument();
-    }
-    expect(screen.queryByText('Inventory Levels')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Stock Movement' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Stock Control' })).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(screen.getByRole('button', { name: 'Stock Control' }));
-    for (const label of ['Till', 'Stock Movement', 'Stock Adjustments', 'Stock Transfers']) {
-      expect(screen.getByText(label)).toBeInTheDocument();
-    }
-    for (const label of ['Stocktake Schedule', 'Back Orders', 'Unit Conversions', 'Optimization', 'Notifications', 'Reports', 'Audit Trail', 'Backup & Restore', 'System Settings']) {
+    const { container } = renderLayout();
+    // The admin menu used to be 15 rows across six sections. It is now the seven
+    // modules an Admin actually works in, and nothing starts folded — role
+    // queries read the accessibility tree, so this is what is on screen.
+    const aside = container.querySelector('aside');
+    expect(within(aside).getAllByRole('link').map((a) => a.textContent))
+      .toEqual(['Dashboard', 'Orders', 'Products', 'Payments', 'Till', 'Approvals', 'Security']);
+    for (const label of ['Scan & Stock', 'Stock Levels', 'Shelf vs System', 'Stock Movement', 'Stock Adjustments', 'Stock Transfers', 'Branch Locations', 'Accounts & Permissions', 'Reports', 'Audit Trail', 'Backup & Restore', 'System Settings', 'Optimization', 'Notifications']) {
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     }
   });
+
 
   test('staff sees only the daily inventory modules, never money or analytics', () => {
     mockUser = { role: 'staff' };
     setViewport(true);
     renderLayout();
     // Every allowed module remains reachable in the grouped navigation.
-    for (const label of ['Stock Levels', 'Stock Movement', 'Stock Adjustments', 'Stock Transfers', 'Scan & Stock']) {
+    for (const label of ['Stock Levels', 'Stock Movement', 'Stock Adjustments', 'Scan & Stock']) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
+    // Four links, in section order. Shelf vs System and Stock Transfers became
+    // buttons on the Stock Levels page, so they are no longer nav rows.
+    expect(within(document.querySelector('aside')).getAllByRole('link').map((a) => a.textContent))
+      .toEqual(['Scan & Stock', 'Stock Levels', 'Stock Movement', 'Stock Adjustments']);
+    expect(screen.queryByText('Shelf vs System')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stock Transfers')).not.toBeInTheDocument();
     // The role spec forbids Inventory Staff from sales, prices, customers,
     // orders, reports or business analytics — so the dashboard (money KPIs),
     // Optimization, Reports and every admin module stay hidden.
@@ -177,14 +180,26 @@ describe('AdminLayout role-based nav (staff vs admin)', () => {
     }
   });
 
-  test('the management tier sees operational modules plus oversight tools', () => {
+  test('the management tier sees seven rows with Governance and Account folded', () => {
     for (const role of ['super_admin', 'owner']) {
       mockUser = { role };
       setViewport(true);
-      const { unmount } = renderLayout();
-      for (const label of ['Dashboard', 'Products', 'Approvals', 'Orders', 'Reports', 'Audit Trail', 'Backup & Restore', 'System Settings', 'Security']) {
+      const { container, unmount } = renderLayout();
+      // Visible rows: the daily set plus Reports and Branch Locations. Approvals,
+      // audit, backup, settings and accounts sit in the two folded sections.
+      expect(within(container.querySelector('aside')).getAllByRole('link').map((a) => a.textContent))
+        .toEqual(['Dashboard', 'Orders', 'Products', 'Payments', 'Branch Locations', 'Till', 'Reports']);
+      expect(screen.getByRole('button', { name: 'Governance' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('button', { name: 'Account' })).toHaveAttribute('aria-expanded', 'false');
+      // The folded tools are still in the menu, one click away.
+      for (const label of ['Approvals', 'Audit Trail', 'Backup & Restore', 'System Settings', 'Accounts & Permissions', 'Security']) {
         expect(screen.getByText(label)).toBeInTheDocument();
       }
+      expect(screen.getByText('Audit Trail')).not.toBeVisible();
+      expect(screen.getByText('Approvals')).not.toBeVisible();
+      // Opening Governance brings the queue back.
+      fireEvent.click(screen.getByRole('button', { name: 'Governance' }));
+      expect(screen.getByText('Approvals')).toBeVisible();
       for (const label of ['Stocktake Schedule', 'Back Orders', 'Unit Conversions', 'Optimization', 'Notifications']) {
         expect(screen.queryByText(label)).not.toBeInTheDocument();
       }
@@ -204,9 +219,9 @@ describe('AdminLayout role-based nav (staff vs admin)', () => {
     expect(screen.queryByText('Till')).not.toBeInTheDocument();
     unmount();
 
+    // Admin's menu is not folded any more, so the Till is on screen already.
     mockUser = { role: 'admin' };
     const next = renderLayout();
-    fireEvent.click(screen.getByRole('button', { name: 'Stock Control' }));
     expect(screen.getByText('Till')).toBeInTheDocument();
     next.unmount();
   });

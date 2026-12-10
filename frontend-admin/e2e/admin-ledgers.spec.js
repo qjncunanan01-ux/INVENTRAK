@@ -53,7 +53,16 @@ async function loginAsOwner(page) {
 // regression the app's structural tests cannot see. Used for Backup & Restore
 // and Approvals, which are in NAV_SECTIONS.
 async function openLedger(page, label, heading) {
-  await page.getByRole('link', { name: new RegExp(label, 'i') }).first().click();
+  // Governance and Account start folded for owner/super admin, so open any
+  // folded group before looking for the link inside it.
+  const link = page.getByRole('link', { name: new RegExp(label, 'i') }).first();
+  if (!(await link.isVisible().catch(() => false))) {
+    for (const group of ['Governance', 'Account']) {
+      const button = page.getByRole('button', { name: new RegExp(`^${group}$`, 'i') });
+      if (await button.getAttribute('aria-expanded') === 'false') await button.click();
+    }
+  }
+  await link.click();
   await expect(page.getByRole('heading', { level: 6, name: heading })).toBeVisible({ timeout: 10_000 });
 }
 

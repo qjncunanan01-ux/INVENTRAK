@@ -450,6 +450,24 @@ export default function InventoryPage({ onLogout }) {
             >
               Scan & Stock
             </Button>
+            {/* Both shortcuts used to be sidebar rows. They belong to this
+                screen's job, so they sit here instead of growing the menu. */}
+            <Button
+              component={RouterLink}
+              to="/reconciliation"
+              size="small"
+              variant="outlined"
+            >
+              Shelf vs System
+            </Button>
+            <Button
+              component={RouterLink}
+              to="/stock-transfers"
+              size="small"
+              variant="outlined"
+            >
+              Stock transfers
+            </Button>
             <TextField
               size="small"
               label="Search products…"
