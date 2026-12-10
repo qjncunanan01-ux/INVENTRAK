@@ -8,7 +8,8 @@ uses.
   No install, no network: every frame is a local JPEG. It records the canvas with
   the browser's MediaRecorder and saves a WebM.
 - `frames/` — the 17 page captures, in walk order, named by screen.
-- `builder-preview.jpg` — a still of the builder page.
+- `builder-preview.jpg` — a still of the builder page, cut off at the same line as the
+  frames so it carries no address bar or bookmark folders either.
 
 The capture came from a read-only owner session. Customer names, emails, delivery
 addresses and order references on the order screen are covered **in the JPEG
