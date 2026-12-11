@@ -17,7 +17,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { apiPost, cancelOrderInquiry, listBackOrders, listOrderInquiries, submitDeliveryBooking, useSessionUsername } from '../../api';
+import { apiPost, cancelOrderInquiry, getInquiryCosting, listBackOrders, listOrderInquiries, submitDeliveryBooking, useSessionUsername } from '../../api';
 import EmptyState from '../../EmptyState';
 import { useThemeColors } from '../../theme-context';
 
@@ -118,6 +118,13 @@ export default function InquiryHistoryScreen({ navigation }) {
   const [deliveryBookingInputs, setDeliveryBookingInputs] = useState({});
   const [deliveryBookingErrors, setDeliveryBookingErrors] = useState({});
   const [deliveryBookingBusyId, setDeliveryBookingBusyId] = useState(null);
+  // Café economics for this customer's own orders. The snapshot is frozen at
+  // submission and the endpoint is owner-scoped, so these are the numbers for
+  // THIS order and nobody else's. Loaded on demand: most customers do not need
+  // margin maths, and an extra request per order would slow the list.
+  const [economics, setEconomics] = useState({});
+  const [economicsBusyId, setEconomicsBusyId] = useState(null);
+  const [economicsError, setEconomicsError] = useState('');
 
   const fetchData = useCallback(async() => {
     try {
@@ -235,6 +242,27 @@ export default function InquiryHistoryScreen({ navigation }) {
       setDeliveryBookingErrors((previous) => ({ ...previous, [item.id]: err.message || 'Could not save the Lalamove booking details.' }));
     } finally {
       setDeliveryBookingBusyId(null);
+    }
+  };
+
+  const loadEconomics = async(item) => {
+    if (economics[item.id]) {
+      setEconomics((previous) => {
+        const next = { ...previous };
+        delete next[item.id];
+        return next;
+      });
+      return;
+    }
+    setEconomicsBusyId(item.id);
+    setEconomicsError('');
+    try {
+      const data = await getInquiryCosting({ id: item.id });
+      setEconomics((previous) => ({ ...previous, [item.id]: data }));
+    } catch (err) {
+      setEconomicsError(err.message || 'Could not load the costing for this order.');
+    } finally {
+      setEconomicsBusyId(null);
     }
   };
 
@@ -674,6 +702,52 @@ export default function InquiryHistoryScreen({ navigation }) {
               Products: {renderProducts(item.products)}
             </Text>
             {renderBackOrder(backOrders[item.id])}
+            {/* Customer costing: cost per serving, suggested selling price and
+                possible profit for this order's frozen snapshot. Hidden until
+                asked for — it is planning information, not checkout data. */}
+            <TouchableOpacity
+              style={styles.requestBtn}
+              onPress={() => loadEconomics(item)}
+              disabled={economicsBusyId === item.id}
+              accessibilityRole="button"
+            >
+              <Text style={styles.requestBtnText}>
+                {economicsBusyId === item.id
+                  ? 'Loading costing…'
+                  : economics[item.id]
+                    ? 'Hide café economics'
+                    : 'Show café economics'}
+              </Text>
+            </TouchableOpacity>
+            {economics[item.id] ? (
+              <View style={styles.reasonBox}>
+                <Text style={styles.reasonLabel}>Café economics</Text>
+                {economics[item.id].total_cost === null || economics[item.id].total_cost === undefined ? (
+                  <Text style={styles.reasonText}>
+                    The store has not recorded a cost for these items, so cost per serving and profit cannot be shown.
+                  </Text>
+                ) : (
+                  <>
+                    <Text style={styles.reasonText}>
+                      Servings / units: {economics[item.id].target_quantity ?? '—'}
+                    </Text>
+                    <Text style={styles.reasonText}>
+                      Cost per serving: P{Number(economics[item.id].cost_per_cup || 0).toFixed(2)}
+                    </Text>
+                    <Text style={styles.reasonText}>
+                      Suggested selling price: P{Number(economics[item.id].suggested_selling_price || 0).toFixed(2)}
+                    </Text>
+                    <Text style={styles.reasonText}>
+                      Possible profit: P{Number(economics[item.id].estimated_profit || 0).toFixed(2)}
+                    </Text>
+                    <Text style={styles.detail}>
+                      Margin target: {economics[item.id].margin_percent ?? '—'}% · Cost basis: {economics[item.id].cost_basis}
+                    </Text>
+                  </>
+                )}
+              </View>
+            ) : null}
+            {economicsError ? <Text style={styles.deliveryBookingError}>{economicsError}</Text> : null}
             {renderTimeline(item)}
             {!COMPANY_DEMO && item.payment_method === 'qrph' && item.payment_status !== 'paid' && item.payment_url ? (
               <TouchableOpacity

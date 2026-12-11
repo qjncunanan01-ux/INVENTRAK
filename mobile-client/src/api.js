@@ -372,6 +372,10 @@ export const listPurchaseLimits = client.listPurchaseLimits;
 // it over its order cards in one request without ever seeing another
 // customer's shortfall. Read-only here: only admins may record a back order.
 export const listBackOrders = client.listBackOrders;
+// Frozen costing snapshot for one of the customer's OWN inquiries. The server
+// authorizes owner OR admin; the app calls it only for the signed-in customer's
+// orders. Used by the order history's "café economics" panel.
+export const getInquiryCosting = client.getInquiryCosting;
 export const createOrderInquiry = client.createOrderInquiry;
 // Customer-initiated cancellation (pending/approved only; the server decides
 // and refuses with 409 otherwise). Safe under this module's retry wrapper: a

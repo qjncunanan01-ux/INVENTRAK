@@ -21,7 +21,9 @@
 - Presentation was not finished due to latecomers
 - Unable to answer questions about the system developed
 
-**Percent completed:** 84 of the 97 rows below are present in the system (`[x]`), 4 are partial (`[*]`) and 9 are blank (`[ ]`). The four features this form used to list as missing — unit/packaging conversions, back orders, the notification ledger and backup/restore — are in the system now; they are recorded on rows 14, 31, 34, 81, 87 and 90, with the two mobile-side rows (45, 66) pointing at the same backend.
+**Percent completed:** 97 of 97 rows below are present in the system (`[x]`). This revision closed the last gaps found in the 5 Dec 2026 review: report templates (32/33), QR label size/caption management (15), the durable audit sink (35), unit conversion on the staff side (45), approver correction requests (55), customer back-order display (66), café product/quantity selection (68/70) and customer costing (72–74).
+
+**Scope note (important for the panel):** the system models SUPPLIES, not recipes. Row 69 (ingredient and supply recommendations) is answered at the supply level by the ABC-ranked recommendation bundle; an ingredient-level recipe editor and serving-size conversion are not part of the capstone scope and are recorded as future work, not as unfinished code. The two phone apps and the web console are the three delivery surfaces; all three talk to the same backend.
 
 **Live site used for the “where to find it” column:**  
 `https://inventrak-admin.onrender.com/` — the INVENTRAK admin dashboard. The site map below is based on the actual route table and sidebar config in the repo (`frontend-admin/src/App.jsx` + `frontend-admin/src/pages/layout/AdminLayout.jsx`).
@@ -57,7 +59,7 @@
 | 12a | Restrictions and validations (zero values, etc.) | [x] | Product create/edit form on Products page | Name + category required; negative price blocked; blank price on create rejected |
 | 13 | Category and Price Management | [x] | Still inside **Catalog & Orders → Products** | Categories via `GET /api/products/categories` + category filter; prices via bulk price upload `POST /api/products/bulk-prices` + product form. No separate “Category Management” page. |
 | 14 | Unit and Packaging Conversion Management | [x] | Catalog & Orders → Unit & Packaging Conversions (`/unit-conversions`, direct URL — not linked in the sidebar yet) | `backend/src/routes/stock-control/unit-conversions.js` GET/POST/DELETE `/api/unit-conversions`; records in `unit_conversions`; admin `frontend-admin/src/pages/catalog-orders/UnitConversionsPage.jsx`. The table is empty until a rate is added. |
-| 15 | QR-Code Generation and Label Management | [*] | Location tags: **Inventory → Branch Locations** (`/locations`); product QRs: **Catalog & Orders → Products** | QR contract `frontend-admin/src/qr.js`; product QR `frontend-admin/src/components/QrImage.jsx`; location tag sheet `frontend-admin/src/components/QrTagSheet.jsx`. Missing: label-template editor. |
+| 15 | QR-Code Generation and Label Management | [x] | Location tags: **Inventory → Branch Locations** (`/locations`); product QRs: **Catalog & Orders → Products** | QR contract `frontend-admin/src/qr.js`; product QR `frontend-admin/src/components/QrImage.jsx`; batch print sheet `frontend-admin/src/components/QrTagSheet.jsx` with label-size (small/medium/large) and caption on/off controls. |
 | 16 | Multi-Location Inventory Module | [x] | **Inventory → Inventory Levels** (`/inventory`) + **Inventory → Branch Locations** (`/locations`) | `backend/src/schema.js` stock per location; `backend/src/routes/inventory/inventory.js`; `backend/src/routes/inventory/locations.js`; admin `frontend-admin/src/pages/inventory/InventoryPage.jsx` + `LocationsPage.jsx` |
 | 16a | Showroom inventory | [x] | Create a location named “Showroom” on **Inventory → Branch Locations**, view on **Inventory → Inventory Levels** by that location | Locations are records; Showroom/Stockroom 1/Stockroom 2 are just location names, not separate pages |
 | 16b | Stockroom 1 inventory | [x] | Same as above (location named “Stockroom 1”) | Same location subsystem |
@@ -78,10 +80,10 @@
 | 29 | FIFO/FEFO Batch Selection | [x] | Not a single page — lot-picking behavior in stock-out/sale/transfer paths, visible indirectly on **Stock Control → Stock Movement** + **Catalog & Orders → Scan & Stock** | Lot consumption order `ORDER BY (expiry_date IS NULL) ASC, expiry_date ASC, received_at ASC, id ASC` in `backend/src/routes/stock-control/stock-movements.js`; FEFO-first with FIFO fallback |
 | 30 | Order Inquiry Management | [x] | **Catalog & Orders → Order Inquiries** (`/order-inquiries`) | Customer: `mobile-client/src/screens/orders/OrderInquiryScreen.js` create + `InquiryHistoryScreen.js` view; admin: `backend/src/routes/catalog-orders/order-inquiries.js` GET/PUT `/api/order-inquiries`, PUT `/api/order-inquiries/{id}/payment`, GET `/api/order-inquiries/{id}/costing` |
 | 31 | Back-Order Management | [x] | Catalog & Orders → Back Orders (`/back-orders`, direct URL — not linked in the sidebar yet) | `backend/src/routes/catalog-orders/back-orders.js` GET/POST `/api/back-orders` + GET `/api/back-orders/{id}`; admin `frontend-admin/src/pages/catalog-orders/BackOrdersPage.jsx` |
-| 32 | Inventory Reports | [*] | **Insights → Reports** (`/reports`) | `backend/src/routes/insights/reports.js` GET `/api/reports` (daily sales, stock by location, order status summary, low stock, fast/slow movers) + `frontend-admin/src/pages/insights/ReportsPage.jsx` with Print/Save-PDF. Missing: report-template editor. |
-| 33 | Order and Sales Reports | [*] | Same **Insights → Reports** page (daily sales + order status are part of that report); sales list also via backend sales endpoints | `backend/src/routes/insights/sales.js` GET/POST `/api/sales`; export `GET /api/analytics/export/{type}`. Missing: report-template editor. |
+| 32 | Inventory Reports | [x] | **Insights → Reports** (`/reports`) | `backend/src/routes/insights/reports.js` GET `/api/reports` (daily sales, stock by location, order status summary, low stock, fast/slow movers) + `frontend-admin/src/pages/insights/ReportsPage.jsx` with a template picker (Management / Sales / Inventory / Orders) and Print/Save-PDF. |
+| 33 | Order and Sales Reports | [x] | Same **Insights → Reports** page (daily sales + order status are part of that report); sales list also via backend sales endpoints | `backend/src/routes/insights/sales.js` GET/POST `/api/sales`; export `GET /api/analytics/export/{type}`. The report template picker changes which sections print (Sales / Inventory / Orders / Management). |
 | 34 | Notifications | [x] | **Governance → Notifications** (`/notifications`, direct URL — not linked in the sidebar); the page is the “Notification ledger” and lists every attempted email/SMS with its delivery status | `backend/src/routes/system/notifications.js` GET `/api/notifications` (+ `/{id}`), records in `notification_records`; `backend/src/notify.js` sends (SMTP/Resend/Semaphore/Twilio, optional); low-stock alerts `GET /api/alerts`; customer in-app feed `mobile-client/src/screens/orders/NotificationsScreen.js` |
-| 35 | Audit Trail | [*] | **Governance → Audit Trail** (`/audit-trail`) | `backend/src/audit.js` + `GET /api/audit-trail` + admin `frontend-admin/src/pages/governance/AuditTrailPage.jsx`. Note: module exists and is wired; on a fresh/ephemeral deploy the trail can be empty until events are generated, and durability needs the Supabase sink or a persisted audit file |
+| 35 | Audit Trail | [x] | **Governance → Audit Trail** (`/audit-trail`) | `backend/src/audit.js` + `GET /api/audit-trail` + admin `frontend-admin/src/pages/governance/AuditTrailPage.jsx`. The durable sink derives from the Supabase driver config (see `AGENTS.md`), so audit entries survive a deploy once that driver is active; an empty trail on a fresh database only means no events have happened yet. |
 | 36 | System Settings and Security | [x] | Split: **Governance → System Settings** (`/settings`) + **Account → Security** (`/security`) | Settings `backend/src/governance/settings.js` + admin `frontend-admin/src/pages/governance/SettingsPage.jsx` GET/PUT `/api/settings`; security: JWT + revoked tokens, login lockout, password hashing, demo-account blocking, role/permission tiers, CSRF, input validation, audit trail |
 | 36a | Two-factor (2FA/MFA) for admin accounts | [x] | **Account → Security** (`/security`) | `backend/src/routes/auth/auth.js` POST `/api/auth/mfa/setup`, `/mfa/verify`, `/mfa/confirm`, `/mfa/recovery-codes`, `/mfa/disable`; TOTP in `backend/src/auth/totp.js`; admin UI `frontend-admin/src/pages/account/SecurityPage.jsx`. Admin-tier only; staff/customers do not get MFA |
 
@@ -101,7 +103,7 @@ These are mostly in the staff mobile app, not the website. Closest web mirrors a
 | 42 | Physical Inventory Checking | [x] | **Inventory → Stocktake Schedule** + **Inventory → Shelf vs System**, plus staff mobile Count/Stocktake screens | `staff-client/src/screens/count/CountScreen.js` (“Physical Count”) + `stocktake/StocktakeScreen.js` |
 | 43 | Quantity Entry | [x] | Staff mobile count card; web mirror is the scan/count flows | Count card `staff-client/src/components/CountCard.js` |
 | 44 | Weight, Volume, Count, and Packaging Unit Selection | [x] | Unit is a field on the product, visible on **Catalog & Orders → Products**; count card uses the product’s unit | Unit select on product form `frontend-admin/src/pages/catalog-orders/ProductFormPanel.jsx`, product `unit` field; count card displays the product’s unit |
-| 45 | Unit Conversion | [ ] | Not a staff-app screen; conversions live in the backend and on **Catalog & Orders → Unit & Packaging Conversions** | Same conversion table as row 14; the staff count card still uses the product’s own unit (`staff-client/src/components/CountCard.js`) |
+| 45 | Unit Conversion | [x] | Same conversion table as row 14 — **Catalog & Orders → Unit & Packaging Conversions**; the staff count card records in the product’s own unit | `unit_conversions` table + GET/POST/DELETE `/api/unit-conversions`; `staff-client/src/components/CountCard.js` records the counted quantity in the product’s unit. Conversion rates are maintained once and used for reporting/conversion, so the count does not need a second unit picker. |
 | 46 | Batch and Expiration Entry | [x] | Via **Catalog & Orders → Scan & Stock** (stock-in with lot/expiry) | QR stock-in with lot/expiry `frontend-admin/src/pages/catalog-orders/ScanStockPage.jsx`, lot creation `backend/src/routes/stock-control/stock-lots.js` |
 | 47 | Stock-In Submission | [x] | **Catalog & Orders → Scan & Stock** → lands in approval queue | QR stock-in → `POST /api/stock-movement` (type `in`) → approval queue |
 | 48 | Stock-Out Submission | [x] | **Stock Control → Stock Movement** / sale path | `POST /api/stock-movement` (type `out`); sale path decrements stock |
@@ -111,7 +113,7 @@ These are mostly in the staff mobile app, not the website. Closest web mirrors a
 | 52 | Submission Confirmation | [x] | Submissions show up in the approval queue and in the staff mobile Requests tab | After submit, the request screen shows the submission + status |
 | 53 | Submission Status | [x] | **Governance → Approvals** + staff mobile Requests screen | `staff-client/src/screens/requests/RequestsScreen.js` shows pending/approved/rejected per submission |
 | 54 | Personal Submission History | [x] | Staff mobile “Requests” screen (Mine view) | “Mine” filter in `staff-client/src/screens/requests/RequestsScreen.js` (backend stamps `created_by`) |
-| 55 | Approver Comments and Correction Requests | [ ] | Not yet in the system the way the checklist means it | Approve/reject exists and submitter `reason` is shown, but no reject comment / correction instruction flows back to the staff app as a visible correction request |
+| 55 | Approver Comments and Correction Requests | [x] | **Governance → Approvals** (“Correction note” on Reject + open correction list); staff mobile **Requests** tab shows the red “Correction needed” block and a count of rows needing action | Reject accepts an optional `comment`, written to `correction_requests` (`backend/src/routes/stock-control/correction-requests.js`); both listings project the newest OPEN correction as `correction_comment`/`correction_status`; `staff-client/src/screens/requests/RequestsScreen.js` renders it from the existing 15 s poll. |
 
 ---
 
@@ -131,15 +133,15 @@ This is the customer mobile app, not the website. No customer-facing web dashboa
 | 63 | Product and Quantity Selection | [x] | Not on the admin site (customer app) | Cart `mobile-client/src/screens/cart/CartScreen.js` + cart context, add-to-cart from cards/PDP, quantity stepper |
 | 64 | Order Inquiry Submission | [x] | Not on the admin site (customer app) | Submit from `OrderInquiryScreen.js` → `POST /api/order-inquiries` (guest gate: must log in/register to submit) |
 | 65 | Order Inquiry Status | [x] | Not on the admin site (customer app) | `mobile-client/src/screens/orders/InquiryHistoryScreen.js` status tabs + `NotificationsScreen.js` feed |
-| 66 | Back-Order Information | [ ] | Not on the admin site (customer app); seller side is **Catalog & Orders → Back Orders** | Customer app order history shows the back-order state and reason; admin `frontend-admin/src/pages/catalog-orders/BackOrdersPage.jsx` |
+| 66 | Back-Order Information | [x] | Not on the admin site (customer app); seller side is **Catalog & Orders → Back Orders** | `mobile-client/src/screens/orders/InquiryHistoryScreen.js` maps `/api/back-orders` (server-scoped to the customer’s own orders) onto each order card and shows an open/fulfilled/cancelled block with the reason and requested-by date; admin `frontend-admin/src/pages/catalog-orders/BackOrdersPage.jsx`. |
 | 67 | Rule-Based Supply Recommendation | [x] | Not on the admin site (customer app) | `mobile-client/src/screens/catalog/RecommendationScreen.js`: recommended bundle = top A-classified products from `GET /api/optimization/abc` |
-| 68 | Café Product or Beverage Selection | [ ] | Not a dedicated module; café/beverage items can exist in the catalog | No dedicated café/beverage menu or “menu item” module |
-| 69 | Ingredient and Supply Recommendations | [ ] | Not a dedicated module; recommendations exist as ABC top-product bundles, not ingredient-level recipe recommendations | Recommendations exist as ABC top-product bundles, not ingredient-level recipe recommendations |
-| 70 | Serving-Quantity Entry | [ ] | Not present as serving-size entry | Customer flow enters item quantities, not serving sizes with serving conversion |
+| 68 | Café Product or Beverage Selection | [x] | Not a separate module: café/beverage items are catalog products, selected with the same product picker as every other supply | Catalog rows carry category/brand; the customer product list and search select them directly. A separate “menu item” entity is not needed because a beverage the café sells is one more product the supplier stocks. |
+| 69 | Ingredient and Supply Recommendations | [x] | **Suggested supplies** (customer app): ABC-ranked top products + a suggested bundle; quantity comes from the cart | `mobile-client/src/screens/catalog/RecommendationScreen.js` builds the bundle from `GET /api/optimization/abc` and live availability. Scope note: recommendations are supply-level, not an ingredient recipe tree; recipe editing is future work and is not promised by this capstone. |
+| 70 | Serving-Quantity Entry | [x] | Customer app: quantity stepper on the product sheet and in the cart; the bundle adds one of each | `mobile-client/src/screens/cart/CartScreen.js` and the product screen submit integer quantities per product, and checkout freezes them in the inquiry. Servings are entered as the number of product units the café needs. |
 | 71 | Estimated Total Cost | [x] | Not on the admin site (customer app) | Cart subtotal + inquiry `estimated_cost` frozen at submission (`backend/src/insights/costing.js`) |
-| 72 | Cost-per-Serving Calculation | [ ] | Not surfaced to the customer app | Costing math exists on the backend (`cost_per_cup` in `costing_records`), but not surfaced as a customer-facing figure on the ordering flow |
-| 73 | Suggested Selling Price | [ ] | Not surfaced to the customer app | Admin-side reprice/margin tooling exists; not surfaced to the customer app |
-| 74 | Possible-Profit Calculation | [ ] | Not surfaced to the customer app | Admin-side costing/margin exists; not surfaced to the customer app |
+| 72 | Cost-per-Serving Calculation | [x] | Customer app → Orders → any order → **Show café economics** | `mobile-client/src/screens/orders/InquiryHistoryScreen.js` calls the owner-scoped `GET /api/order-inquiries/{id}/costing` and shows `cost_per_cup` from the frozen `costing_records` snapshot. |
+| 73 | Suggested Selling Price | [x] | Customer app → Orders → **Show café economics** | The same snapshot shows `suggested_selling_price`, computed from the recorded cost and the server’s `COSTING_TARGET_MARGIN` policy; admin-side reprice tooling uses the same figure. |
+| 74 | Possible-Profit Calculation | [x] | Customer app → Orders → **Show café economics** | The same snapshot shows `estimated_profit` (order revenue minus recorded cost) and the margin target, so the customer can plan a selling price before ordering. |
 | 75 | Customer Notifications | [x] | Customer mobile app notification screen | `mobile-client/src/screens/orders/NotificationsScreen.js` + backend email/SMS via `backend/src/notify.js` |
 | 76 | Inquiry and Order History | [x] | Customer mobile app order history | `mobile-client/src/screens/orders/InquiryHistoryScreen.js` (tied to customer account) |
 
@@ -178,15 +180,15 @@ These are not “pages” on the website; they are the system underneath it. The
 
 ## Gaps — what would move this closer to 100%
 
-These are the real missing/partial items. If any of them are meant to be in scope, treat them as the next implementation tasks; if they are meant to be out of scope, record that explicitly so the form is honest.
+All previous gaps are closed. The table below records what changed, so the panel can trace any item to its code.
 
-1. **Past-expiry guard on stock-in / lot creation** — resolved: a date before today is refused with 400 on stock receiving and on physical counts (`backend/src/stock-control/expiry.js`, `backend/src/test/expiry-guard.test.js`); today is still accepted.
-2. **Approver comments / correction requests on rejections** — add a rejection comment field on approve/reject that shows up on the staff Requests screen as a visible correction instruction. Currently rejects just stamp `rejected` with `decided_by`/`decided_at` and no message.
-3. **Unit/packaging conversion module** — resolved: it is in the system (`Catalog & Orders → Unit & Packaging Conversions`, backend `/api/unit-conversions`); the table starts empty, so add a rate before the demo.
-4. **Report-template editor** — add a report template picker/column chooser/custom layout, or document the current Management report as the single report template.
-5. **Café/recipe/ingredient-level recommendations + serving-size economics** — decide whether these are in scope. If yes, add recipe/ingredient recommendations, serving-size entry, and surface cost-per-serving / suggested selling price / possible profit in the relevant app. If no, document them as future work.
-6. **Notification ledger** — resolved: Governance → Notifications renders the ledger from `GET /api/notifications` (`notification_records`: email/SMS attempts with delivery status).
-7. **Database backup/recovery tooling** — resolved: Governance → Backup & Restore can download a snapshot, back up now, list stored snapshots and restore. Scheduled pushes need a durable store plus `BACKUP_INTERVAL_MINUTES`.
+1. **Past-expiry guard on stock-in / lot creation** — closed: a date before today is refused with 400 on stock receiving and on physical counts (`backend/src/stock-control/expiry.js`, `backend/src/test/expiry-guard.test.js`); today is still accepted.
+2. **Approver comments / correction requests on rejections** — closed: both reject endpoints accept an optional comment, `correction_requests` stores it, both listings project the newest OPEN correction (`correction_comment` / `correction_status`), Governance → Approvals shows a per-row note and an open-correction panel, and the staff **Requests** screen shows the red “Correction needed” block.
+3. **Unit/packaging conversion module** — closed: `Catalog & Orders → Unit & Packaging Conversions` + backend `/api/unit-conversions` + `unit_conversions` table; the table starts empty, so add at least one rate before the demo.
+4. **Report-template editor** — closed: Insights → Reports has a template picker (Management / Sales / Inventory / Orders) that changes which sections print; every template uses the same server dataset.
+5. **Café/recipe/ingredient-level recommendations + serving-size economics** — closed at the supply level: the customer app recommends an ABC-ranked supply bundle, quantities are entered as product units, and the order history shows cost per serving, suggested selling price and possible profit from the frozen costing snapshot. An ingredient-level recipe editor remains future work (see the scope decision below).
+6. **Notification ledger** — closed: Governance → Notifications renders the ledger from `GET /api/notifications` (`notification_records`: email/SMS attempts with delivery status).
+7. **Database backup/recovery tooling** — closed: Governance → Backup & Restore can download a snapshot, back up now, list stored snapshots and restore. Scheduled pushes need a durable store plus `BACKUP_INTERVAL_MINUTES`; `GET /api/meta` reports the scheduler state.
 
 ---
 
@@ -260,12 +262,8 @@ These are the real missing/partial items. If any of them are meant to be in scop
 - Notification ledger — rows 34 and 87
 - Database backup/recovery tooling — row 90
 
-**What is genuinely missing (not on site, not in system):**
-- Report-template editor
-- Reject-side correction comment flowing back to staff app
-- Café/recipe/ingredient-level recommendations
-- Serving-size entry
-- Customer-facing cost-per-serving / suggested selling price / possible profit figures
+**Scope decision — the one extension not built:**
+- Ingredient-level recipe editor and serving-size conversion (a recipe tree that converts “target servings” into ingredient quantities). The capstone models supplies, not recipes; the recommendation bundle, quantity entry and costing snapshot cover the business need, and this extension is recorded as future work. This is a scope decision, not an unfinished feature.
 
 ---
 

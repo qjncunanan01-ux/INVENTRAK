@@ -1,4 +1,4 @@
-import { Box, Button, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
+import { Box, Button, FormControl, InputLabel, MenuItem, Paper, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiGet, getCurrentUser } from '../../api';
 import { colors } from '../../theme';
@@ -24,6 +24,14 @@ export default function ReportsPage({ onLogout }) {
   // Days / Weeks / Months / Quarterly / Annually — resolved to an explicit
   // from/to window the backend understands (it clamps both ends).
   const [rangePreset, setRangePreset] = useState(DEFAULT_RANGE);
+  // Report template. The API returns one dataset; the template only chooses
+  // which sections of it are printed. It is a presentation choice, not a
+  // second report engine, so every template stays backed by the same numbers.
+  const [template, setTemplate] = useState('management');
+  const showSales = template === 'management' || template === 'sales';
+  const showStock = template === 'management' || template === 'inventory';
+  const showOrders = template === 'management' || template === 'orders';
+  const showFast = template === 'management' || template === 'orders';
   const range = useMemo(() => resolveRange(rangePreset), [rangePreset]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -59,6 +67,20 @@ export default function ReportsPage({ onLogout }) {
           </Typography>
         </div>
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+          <FormControl size="small" sx={{ minWidth: 170 }}>
+            <InputLabel id="report-template-label">Template</InputLabel>
+            <Select
+              labelId="report-template-label"
+              label="Template"
+              value={template}
+              onChange={(event) => setTemplate(event.target.value)}
+            >
+              <MenuItem value="management">Management</MenuItem>
+              <MenuItem value="sales">Sales report</MenuItem>
+              <MenuItem value="inventory">Inventory report</MenuItem>
+              <MenuItem value="orders">Orders report</MenuItem>
+            </Select>
+          </FormControl>
           <RangeFilter value={rangePreset} onChange={setRangePreset} />
           <Button
             variant="contained"
@@ -104,6 +126,7 @@ export default function ReportsPage({ onLogout }) {
             ))}
           </Box>
 
+          {showSales ? (
           <Paper sx={{ p: 3, mb: 3, backgroundColor: colors.surfaceAlt }}>
             <Typography variant="h6" mb={2}>Daily sales value</Typography>
             <TableContainer sx={{ overflowX: 'auto' }}>
@@ -129,8 +152,10 @@ export default function ReportsPage({ onLogout }) {
               </Table>
             </TableContainer>
           </Paper>
+          ) : null}
 
           <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
+            {showStock ? (
             <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt }}>
               <Typography variant="h6" mb={2}>Available stocks per location</Typography>
               <TableContainer sx={{ overflowX: 'auto' }}>
@@ -144,7 +169,9 @@ export default function ReportsPage({ onLogout }) {
                 </Table>
               </TableContainer>
             </Paper>
+            ) : null}
 
+            {showOrders ? (
             <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt }}>
               <Typography variant="h6" mb={2}>Order status summary</Typography>
               <TableContainer sx={{ overflowX: 'auto' }}>
@@ -158,7 +185,9 @@ export default function ReportsPage({ onLogout }) {
                 </Table>
               </TableContainer>
             </Paper>
+            ) : null}
 
+            {showStock ? (
             <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt }}>
               <Typography variant="h6" mb={2}>Low-stock items (below 80)</Typography>
               <TableContainer sx={{ overflowX: 'auto' }}>
@@ -174,7 +203,9 @@ export default function ReportsPage({ onLogout }) {
                 </Table>
               </TableContainer>
             </Paper>
+            ) : null}
 
+            {showFast ? (
             <Paper sx={{ p: 3, backgroundColor: colors.surfaceAlt }}>
               <Typography variant="h6" mb={2}>Fast-moving products</Typography>
               <TableContainer sx={{ overflowX: 'auto' }}>
@@ -188,6 +219,7 @@ export default function ReportsPage({ onLogout }) {
                 </Table>
               </TableContainer>
             </Paper>
+            ) : null}
           </Box>
         </Box>
       ) : null}
