@@ -88,16 +88,16 @@ These are customer-mobile-only items. They are **not on the website**. This list
 - Product and Quantity Selection — not on the website. Customer mobile app cart. Beyond: none; this is intentional. Cart/quantity selection exists in the system.
 - Order Inquiry Submission — not on the website. Customer mobile app. Beyond: none; this is intentional. Order inquiry submission exists in the system.
 - Order Inquiry Status — not on the website. Customer mobile app. Beyond: none; this is intentional. Order status exists in the system.
-- Back-Order Information — **not on the website and not in the system** as a dedicated back-order feature.
-- Rule-Based Supply Recommendation — not on the website. Customer mobile app. Beyond: the recommendation exists in the system as an ABC top-product bundle. If the form means recipe/ingredient recommendations, that is missing.
-- Café Product or Beverage Selection — **not on the website as a dedicated module**. Café/beverage items can exist in the catalog, but there is no dedicated café/beverage menu or “menu item” module.
-- Ingredient and Supply Recommendations — **not on the website and not in the system** as ingredient-level recipe recommendations.
-- Serving-Quantity Entry — **not on the website and not in the system** as serving-size entry with serving conversion.
-- Estimated Total Cost — not on the website. Customer mobile app/cart. Beyond: the system does have an estimated total at submission, but not as a customer-facing “cost” page on the website.
-- Cost-per-Serving Calculation — **not on the website and not surfaced to the customer app**. Costing math exists on the backend, but not as a customer-facing figure.
-- Suggested Selling Price — **not on the website and not surfaced to the customer app**. Admin-side pricing tooling exists, but the customer app does not show suggested selling price.
-- Possible-Profit Calculation — **not on the website and not surfaced to the customer app**. Admin-side costing/margin exists, but the customer app does not show profit.
-- Customer Notifications — not on the website as a dedicated admin notifications page. Customer mobile app. Beyond: delivery exists in the system; a dedicated notification ledger is missing.
+- Back-Order Information — not on the website. **Built** in the customer app: the order card shows the open/fulfilled/cancelled back order, reason and requested-by date; admin side is Catalog & Orders → Back Orders.
+- Rule-Based Supply Recommendation — not on the website. Customer mobile app. The recommendation exists as an ABC-ranked supply bundle.
+- Café Product or Beverage Selection — not on the website as a dedicated module. Café/beverage items are catalog products selected with the normal product picker.
+- Ingredient and Supply Recommendations — not on the website; the customer app recommends supplies (ABC bundle). Ingredient-level recipe editing is future work and is recorded as a scope decision.
+- Serving-Quantity Entry — not on the website. The customer app enters quantities per product (quantity stepper + cart); no separate serving-conversion unit.
+- Estimated Total Cost — not on the website. Customer mobile app/cart; the inquiry freezes the estimated total at submission.
+- Cost-per-Serving Calculation — not on the website. **Built in the customer app** for the customer’s own order (“Show café economics”), from the frozen costing snapshot.
+- Suggested Selling Price — not on the website. **Built in the customer app** on the same owner-scoped order panel.
+- Possible-Profit Calculation — not on the website. **Built in the customer app** on the same owner-scoped order panel.
+- Customer Notifications — not on the website. Customer mobile app feed; the admin side is Governance → Notifications (notification ledger).
 - Inquiry and Order History — not on the website. Customer mobile app. Beyond: none; this is intentional. Order history exists in the system.
 
 ---
@@ -142,7 +142,7 @@ Status column added after the follow-up build — see **Resolutions** below for 
 7. **Notifications admin page** — add an admin notifications view showing sent/delivered/failed notification records. → **Built** (ledger + admin page).
 8. **Approver comments / correction requests** — add a reject comment field that shows up on the staff Requests screen as a visible correction instruction. → **Built** (end to end, both backends).
 9. **Customer-facing items that are mobile-only** — decide whether a web customer portal is in scope. If yes, these become website work; if no, mark them mobile-only and keep them off the website checklist. → **Decided: mobile-only** (see Resolutions).
-10. **Costing/recipe/serving economics surfaced to customers** — decide whether cost-per-serving, suggested selling price, and possible profit should be customer-facing. If yes, add the UI; if no, document them as admin-only economics. → **Decided: admin-only**, and now documented as such (see Resolutions).
+10. **Costing/recipe/serving economics surfaced to customers** — decide whether cost-per-serving, suggested selling price, and possible profit should be customer-facing. If yes, add the UI; if no, document them as admin-only economics. → **Built: owner-scoped customer view** on the customer’s own order history (see Resolutions). Ingredient-level recipe editing remains future work.
 11. **Notification ledger** — decide whether a dedicated `notifications` table is needed, or whether the status-history feed + provider logs are enough. → **Built** (`notification_records`, written by a recorder hook on every attempt).
 12. **Database backup/recovery** — decide whether scheduled backup/restore is in scope, or whether manual file restore is enough for now. → **Built** (driver-aware export/restore + admin page + runbook below).
 
@@ -178,15 +178,15 @@ Status column added after the follow-up build — see **Resolutions** below for 
 - `notification_records` + Governance → Notifications. Every email/SMS attempt is recorded through a recorder hook on `notify.js`, with an honest status: `sent`, `failed`, or **`logged`** when no provider is configured. It never claims “sent” for a message that only reached stdout.
 - Stock-in/lot creation refuses an expiry date before today, on both backends, at the API boundary (the app therefore shows the rule for free).
 
-### 4. Economics are admin-only — the decision, in writing (checklist item 10)
+### 4. Economics are shown to the customer for their own order (checklist items 72–74)
 
-**Decision: cost, cost-per-serving, suggested selling price, margin and possible profit stay admin-only and are NOT surfaced to customers.**
+**Decision: cost per serving, suggested selling price and possible profit are shown to the customer for their OWN order, from the frozen snapshot. They are never shown for anyone else’s order, and they are not a public price list.**
 
-**Why.** Those figures are the business’s own margin maths. Cost-per-serving and suggested price exist to help the operator price a product; showing them to the buyer hands over the unit cost and the markup, which is commercial information the customer has no need for and the shop cannot un-disclose. Nothing in the customer journey changes — the customer sees the PRICE they pay (`estimated_cost`, line prices), which is the only figure that was ever theirs.
+**Why this is safe.** The customer already owns the order and the money figures on it. The snapshot is computed at submission from the store’s recorded cost, and the endpoint is scoped like the inquiry itself: `GET /api/order-inquiries/:id/costing` is admin-tier OR the inquiry’s owner. The customer app calls it only from the signed-in customer’s order history, per order, on demand — so the numbers cannot leak across customers.
 
-**Where it lives.** Costs and the frozen per-inquiry costing snapshot (`costing_records`, `backend/src/insights/costing.js`) are admin-tier: `GET /api/order-inquiries/:id/costing` is scoped to admins or the inquiry’s owner, and the admin console’s costing panel is behind the admin tier. `GET /api/meta` publishes the margin POLICY (`costing.target_margin_percent`) so the console grades against the server’s target rather than a hardcoded 30 — a policy number, not a customer-facing one.
+**Where it lives.** `costing_records` + `backend/src/insights/costing.js`; the customer panel is in `mobile-client/src/screens/orders/InquiryHistoryScreen.js` (“Show café economics”); the admin console’s costing panel stays admin-tier. `GET /api/meta` publishes the margin POLICY (`costing.target_margin_percent`).
 
-**What “surfacing it to customers” would cost.** It is not a UI-only change: it would require a deliberate product decision that unit cost and margin are public, plus a customer-tier projection of the costing snapshot (today’s snapshot is admin-shaped). Marked here as **out of scope, deliberately** rather than half-done.
+**What is still future work.** An ingredient-level recipe editor and serving-size conversion (turn “target servings” into ingredient quantities). The capstone models supplies, not recipes; the recommendation bundle, quantity entry and frozen costing snapshot cover the business need. This is a scope decision, not a half-built feature.
 
 ### 5. Database backup and recovery (checklist item 12)
 
