@@ -2869,18 +2869,20 @@ const server = http.createServer((req, res) => {
             error: 'Validation failed',
             details: [`name must be at most ${PRODUCT_NAME_MAX_LENGTH} characters`],
           });
-        // Mirror the SQLite validate() schema: price is required and numeric >= 0.
+        // Mirror the SQLite validate() schema: price is required and numeric > 0.
+        // Zero is refused: a free line would make revenue, margin and profit
+        // meaningless, and the catalog is a price list, not a giveaway.
         const priceNum = Number(obj.price);
         if (
           obj.price === undefined ||
           obj.price === null ||
           obj.price === '' ||
           !Number.isFinite(priceNum) ||
-          priceNum < 0
+          priceNum <= 0
         ) {
           return sendJson(res, 400, {
             error: 'Validation failed',
-            details: ['price is required and must be a number >= 0'],
+            details: ['price is required and must be a number greater than 0'],
           });
         }
         const products = readJSON(productsFile) || [];
@@ -3176,8 +3178,8 @@ const server = http.createServer((req, res) => {
             details: missingRequired.map(field => `${field} is required`),
           });
         }
-        if (!Number.isFinite(Number(obj.price)) || Number(obj.price) < 0) {
-          return sendJson(res, 400, { error: 'Validation failed', details: ['price must be a non-negative number'] });
+        if (!Number.isFinite(Number(obj.price)) || Number(obj.price) <= 0) {
+          return sendJson(res, 400, { error: 'Validation failed', details: ['price must be a number greater than 0'] });
         }
         const products = readJSON(productsFile) || [];
         if (!products[id - 1]) return sendJson(res, 404, { error: 'Product not found' });

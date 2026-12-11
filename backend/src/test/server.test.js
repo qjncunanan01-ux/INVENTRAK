@@ -170,6 +170,15 @@ test('POST /api/products creates a product (admin only)', async() => {
   assert.ok(body.id);
 });
 
+test('POST /api/products refuses a zero price', async() => {
+  const { status, body } = await authRequest('/api/products', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Free Prod', category: 'Widgets', price: 0 }),
+  });
+  assert.strictEqual(status, 400);
+  assert.ok(body.details.some((d) => /price/.test(d)));
+});
+
 test('POST /api/products returns 401 without token', async() => {
   const { status } = await request('/api/products', {
     method: 'POST',

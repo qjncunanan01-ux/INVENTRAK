@@ -128,7 +128,7 @@ router.get('/:id', (req, res) => {
 const PRODUCT_INPUT = {
   name: { required: true, maxLength: 200 },
   category: { required: true, maxLength: 100 },
-  price: { required: true, type: 'number', min: 0 },
+  price: { required: true, type: 'number', min: 0.01 },
   image: { maxLength: 300 },
 };
 
