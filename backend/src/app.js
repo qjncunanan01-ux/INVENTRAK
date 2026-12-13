@@ -17,6 +17,7 @@ const { handleTagPageLookup, renderTagPageHtml } = require('./catalog-orders/qr-
 
 // Import route modules
 const authRoutes = require('./routes/auth/auth');
+const addressesRoutes = require('./routes/account/addresses');
 const productsRoutes = require('./routes/catalog-orders/products');
 const inventoryRoutes = require('./routes/inventory/inventory');
 const stockMovementsRoutes = require('./routes/stock-control/stock-movements');
@@ -132,6 +133,7 @@ app.use('/images', express.static(path.join(__dirname, '..', 'images')));
 
 // Mount routes
 app.use('/api/auth', authRoutes);
+app.use('/api/addresses', addressesRoutes);
 app.use('/api/products', productsRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/stock-movement', stockMovementsRoutes);

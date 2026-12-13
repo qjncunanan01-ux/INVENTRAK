@@ -19,6 +19,7 @@ function MenuIcon({ name, tint, styles }) {
 const MENU_TINTS = {
   history: { bg: '#e8eaf6', fg: '#3f51b5' },
   inquiry: { bg: '#e8f0fe', fg: '#1565c0' },
+  addresses: { bg: '#ede7f6', fg: '#5e35b1' },
   notifications: { bg: '#e0f2f1', fg: '#00796b' },
   theme: { bg: '#fde8ec', fg: '#e23744' },
   demo: { bg: '#fff3e0', fg: '#b76e00' },
@@ -98,6 +99,20 @@ export default function AccountScreen({ route, navigation }) {
                 <View style={styles.menuBody}>
                   <Text style={styles.menuTitle}>Order History</Text>
                   <Text style={styles.menuDesc}>Track payment, preparation, and delivery</Text>
+                </View>
+                <Text style={styles.chevron}>›</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={() => navigation.navigate('Addresses')}
+                accessibilityRole="button"
+                accessibilityLabel="Open saved delivery addresses"
+              >
+                <MenuIcon name="map-marker-outline" tint={MENU_TINTS.addresses} styles={styles} />
+                <View style={styles.menuBody}>
+                  <Text style={styles.menuTitle}>Delivery addresses</Text>
+                  <Text style={styles.menuDesc}>Save your branches and pick one at checkout</Text>
                 </View>
                 <Text style={styles.chevron}>›</Text>
               </TouchableOpacity>

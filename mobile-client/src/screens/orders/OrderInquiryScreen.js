@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Button, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { apiGet, getPaymentDetails, createOrderInquiry, getInventory, getMe, imageUrl, listAllProducts, useSessionUsername } from '../../api';
+import { apiGet, getPaymentDetails, createOrderInquiry, getInventory, getMe, imageUrl, listAddresses, listAllProducts, useSessionUsername } from '../../api';
 import { MAX_UNITS_PER_PRODUCT, useCart } from '../../cart-context';
 import { useThemeColors } from '../../theme-context';
 import Dialog, { MODAL_ANIMATION } from '../../Dialog';
@@ -89,6 +89,10 @@ export default function OrderInquiryScreen({ route, navigation }) {
   // and whether its QR Ph gateway works. Null until it loads — the list then
   // falls back to cash only, which the server always accepts.
   const [storePaymentDetails, setStorePaymentDetails] = useState(null);
+  // The account's saved addresses: offered as chips above the address field so
+  // a customer with several branches picks instead of retyping. Empty for
+  // guests and for accounts that never saved one.
+  const [savedAddresses, setSavedAddresses] = useState([]);
 
   useEffect(() => {
     if (COMPANY_DEMO) return undefined;
@@ -98,6 +102,20 @@ export default function OrderInquiryScreen({ route, navigation }) {
       .catch(() => { if (active) setStorePaymentDetails(null); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setSavedAddresses([]);
+      return undefined;
+    }
+    let active = true;
+    listAddresses({})
+      .then((data) => { if (active) setSavedAddresses((data && data.addresses) || []); })
+      // A failure here must not block checkout: the customer can still type
+      // the address, which is exactly what happens on an empty list.
+      .catch(() => { if (active) setSavedAddresses([]); });
+    return () => { active = false; };
+  }, [isLoggedIn, sessionUser]);
 
   useEffect(() => {
     if (!COMPANY_DEMO || !isLoggedIn) {
@@ -435,8 +453,17 @@ export default function OrderInquiryScreen({ route, navigation }) {
               style={[styles.paymentChip, active && styles.paymentChipActive]}
               onPress={() => {
                 setFulfillment(m.id);
-                if (COMPANY_DEMO && m.id === 'courier' && ['cash', 'credit', 'card'].includes(paymentMethod)) setPaymentMethod('gcash');
-                if (!COMPANY_DEMO && m.id === 'courier' && paymentMethod === 'cod') setPaymentMethod('qrph');
+                if (m.id === 'courier') {
+                  // Courier needs a transfer method, but only one the store can
+                  // actually take: pick the first offered chip instead of
+                  // assuming QR Ph exists (it needs a gateway).
+                  const transfer = paymentMethods.find((p) => ['gcash', 'bank_transfer', 'qrph'].includes(p.id));
+                  if (transfer && ['cash', 'cod', 'credit', 'card'].includes(paymentMethod)) setPaymentMethod(transfer.id);
+                  // Start from the saved default so a returning customer does not
+                  // retype an address the account already holds.
+                  const preferred = savedAddresses.find((a) => a.is_default) || savedAddresses[0];
+                  if (preferred && !deliveryAddress.trim()) setDeliveryAddress(preferred.address);
+                }
               }}
               activeOpacity={0.7}
               accessibilityRole="radio"
@@ -462,6 +489,42 @@ export default function OrderInquiryScreen({ route, navigation }) {
       ) : (
         <>
           <Text style={styles.sectionTitle}>2b · Delivery address</Text>
+          {savedAddresses.length > 0 ? (
+            <View style={styles.paymentRow}>
+              {savedAddresses.map((saved) => {
+                const active = deliveryAddress.trim() === saved.address;
+                return (
+                  <TouchableOpacity
+                    key={saved.id}
+                    style={[styles.paymentChip, active && styles.paymentChipActive]}
+                    onPress={() => setDeliveryAddress(saved.address)}
+                    activeOpacity={0.7}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Deliver to ${saved.label}: ${saved.address}`}
+                  >
+                    <Text style={[styles.paymentChipLabel, active && styles.paymentChipLabelActive]}>
+                      {saved.label}{saved.is_default ? ' · default' : ''}
+                    </Text>
+                    <Text style={[styles.paymentChipHint, active && styles.paymentChipHintActive]}>{saved.address}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+              <TouchableOpacity
+                style={[styles.paymentChip, !deliveryAddress.trim() && styles.paymentChipActive]}
+                onPress={() => setDeliveryAddress('')}
+                activeOpacity={0.7}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: !deliveryAddress.trim() }}
+                accessibilityLabel="Enter a new delivery address"
+              >
+                <Text style={[styles.paymentChipLabel, !deliveryAddress.trim() && styles.paymentChipLabelActive]}>New address</Text>
+                <Text style={[styles.paymentChipHint, !deliveryAddress.trim() && styles.paymentChipHintActive]}>
+                  Type a different one
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
           <TextInput
             style={[styles.input, styles.addressInput, showFieldError('deliveryAddress') && fieldErrors.deliveryAddress && styles.inputInvalid]}
             placeholder="House no., street, barangay, city, province"

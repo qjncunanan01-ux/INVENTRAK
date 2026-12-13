@@ -226,6 +226,12 @@ if (!userNames.has('mfa_enabled')) {
 if (!userNames.has('mfa_recovery')) {
   db.exec('ALTER TABLE users ADD COLUMN mfa_recovery TEXT');
 }
+// Saved delivery addresses: a JSON array on the account row. Existing accounts
+// start with no saved address and keep typing one at checkout, exactly as
+// before — the column is additive and nullable.
+if (!userNames.has('addresses')) {
+  db.exec('ALTER TABLE users ADD COLUMN addresses TEXT');
+}
 
 // Cost of goods: products gain a nullable `cost` — what the café actually pays,
 // as opposed to `price`, what the customer pays. Costing had no basis at all

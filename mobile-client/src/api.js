@@ -388,6 +388,12 @@ export const updateInquiryPayment = client.updateInquiryPayment;
 // payment step. Read before sign-in on purpose: the customer needs the account
 // before transferring, and the endpoint exposes only what Settings publishes.
 export const getPaymentDetails = client.getPaymentDetails;
+// Saved delivery addresses: several per account, one default. Read at checkout
+// so a customer with more than one branch picks instead of retyping.
+export const listAddresses = client.listAddresses;
+export const createAddress = client.createAddress;
+export const updateAddress = client.updateAddress;
+export const deleteAddress = client.deleteAddress;
 export const getOptimizationBulk = client.getOptimizationBulk;
 export const getOptimizationAbc = client.getOptimizationAbc;
 export const getOptimization = client.getOptimization;

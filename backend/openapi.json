@@ -59,6 +59,10 @@
     {
       "name": "Docs",
       "description": "API documentation endpoints"
+    },
+    {
+      "name": "Account",
+      "description": "The signed-in account's own settings — currently its saved delivery addresses"
     }
   ],
   "paths": {
@@ -5778,6 +5782,231 @@
           }
         }
       }
+    },
+    "/api/addresses": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "listAddresses",
+        "summary": "The account's saved delivery addresses",
+        "description": "Addressed to the signed-in account only; one account never sees another's addresses. A customer with several branches saves each one and picks it at checkout instead of retyping it.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saved addresses (empty when none are saved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedAddressList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "createAddress",
+        "summary": "Save one more delivery address",
+        "description": "At most 10 addresses per account. The first address saved becomes the default; `is_default: true` moves the flag and clears it on the others.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedAddressInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Address saved; the full list is returned too",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "address",
+                    "addresses"
+                  ],
+                  "properties": {
+                    "address": {
+                      "$ref": "#/components/schemas/SavedAddress"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SavedAddress"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/addresses/{id}": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "updateAddress",
+        "summary": "Edit a saved address, or make it the default",
+        "description": "Only the caller's own addresses can be edited; another account's address id answers 404. `is_default: true` makes it the default.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedAddressInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Address updated; the full list is returned too",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "address",
+                    "addresses"
+                  ],
+                  "properties": {
+                    "address": {
+                      "$ref": "#/components/schemas/SavedAddress"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SavedAddress"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "No such address on this account"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "deleteAddress",
+        "summary": "Delete a saved address",
+        "description": "If the deleted address was the default, the oldest remaining address becomes the default. Orders already placed keep the address text they were submitted with.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Address deleted; the remaining list is returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "addresses"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SavedAddress"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "No such address on this account"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10667,6 +10896,90 @@
               "qrph_available": {
                 "type": "boolean"
               }
+            }
+          }
+        }
+      },
+      "SavedAddress": {
+        "type": "object",
+        "description": "One saved delivery address on the account. Exactly one saved address carries is_default; the first one saved becomes the default.",
+        "required": [
+          "id",
+          "label",
+          "recipient",
+          "address",
+          "is_default"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "label": {
+            "type": "string",
+            "example": "Main branch"
+          },
+          "recipient": {
+            "type": "string",
+            "example": "Maria Santos"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "example": "12 Mabini Street, Barangay San Roque, Marikina City"
+          },
+          "is_default": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SavedAddressInput": {
+        "type": "object",
+        "description": "The fields a customer types on the address form. On PUT, a missing field keeps its stored value.",
+        "required": [
+          "label",
+          "recipient",
+          "address"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 40,
+            "example": "Kiosk"
+          },
+          "recipient": {
+            "type": "string",
+            "maxLength": 80,
+            "example": "Maria Santos"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": true,
+            "example": "09171234567"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "true makes this the default and clears the flag on every other saved address."
+          }
+        }
+      },
+      "SavedAddressList": {
+        "type": "object",
+        "required": [
+          "addresses"
+        ],
+        "properties": {
+          "addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedAddress"
             }
           }
         }

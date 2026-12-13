@@ -15,6 +15,7 @@ import SignupScreen from './screens/auth/SignupScreen';
 import ForgotPasswordScreen from './screens/auth/ForgotPasswordScreen';
 import VerifyEmailScreen from './screens/auth/VerifyEmailScreen';
 import AccountScreen from './screens/account/AccountScreen';
+import AddressesScreen from './screens/account/AddressesScreen';
 import CategoriesScreen from './screens/catalog/CategoriesScreen';
 import SearchScreen from './screens/catalog/SearchScreen';
 import PaymentScreen from './screens/orders/PaymentScreen';
@@ -31,6 +32,7 @@ const AuthStack = createNativeStackNavigator();
 const MainTabs = createBottomTabNavigator();
 const CatalogStack = createNativeStackNavigator();
 const OrdersStack = createNativeStackNavigator();
+const AccountStack = createNativeStackNavigator();
 
 // Tab-bar icons (Shopee/Lazada-style): real vector glyphs from
 // @expo/vector-icons (bundled with Expo Go) instead of text characters.
@@ -73,6 +75,22 @@ function OrdersNavigator() {
       <OrdersStack.Screen name="Payment" component={PaymentScreen} options={{ title: 'Payment' }} />
       <OrdersStack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
     </OrdersStack.Navigator>
+  );
+}
+
+function AccountNavigator() {
+  const { colors } = useThemeColors();
+  return (
+    <AccountStack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.brandPrimary },
+        headerTintColor: '#fff',
+        headerBackButtonDisplayMode: 'minimal',
+      }}
+    >
+      <AccountStack.Screen name="Account" component={AccountScreen} options={{ headerShown: false }} />
+      <AccountStack.Screen name="Addresses" component={AddressesScreen} options={{ title: 'Saved addresses' }} />
+    </AccountStack.Navigator>
   );
 }
 
@@ -133,7 +151,7 @@ function MainTabsNavigator({ route }) {
       />
       <MainTabs.Screen
         name="AccountTab"
-        component={AccountScreen}
+        component={AccountNavigator}
         options={{ tabBarLabel: 'Account', tabBarIcon: (p) => tabIcon('account-circle-outline', p) }}
         initialParams={{ username }}
       />

@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS users (
   mfa_secret TEXT,
   mfa_enabled INTEGER DEFAULT 0,
   mfa_recovery TEXT,
+  -- Saved delivery addresses: JSON array of {id,label,recipient,phone,
+  -- address,is_default}. Read and written whole (see src/account/addresses.js).
+  addresses TEXT,
   created_at TEXT DEFAULT (datetime('now'))
 );
 

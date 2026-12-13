@@ -29,6 +29,14 @@ const { normalizeLines, priceLinesFromCatalog } = require('./catalog-orders/prod
 const { planOrderFulfillment, planAutomaticOrderFulfillment } = require('./catalog-orders/order-fulfillment');
 const { currentOrderTerms } = require('./catalog-orders/order-terms');
 const { normalizeDeliveryBooking } = require('./catalog-orders/delivery-booking');
+// Saved delivery addresses — same rules as the SQLite backend. Stored on the
+// account row, so the drivers need no new dataset or table.
+const {
+  parseAddresses,
+  addAddress,
+  updateAddress,
+  removeAddress,
+} = require('./account/addresses');
 const {
   SYLVER_POLICY_DEMO, PAYMENT_METHODS, applyBulkDiscount,
   planStockReservation, availableOrderTerms,
@@ -2699,6 +2707,56 @@ const server = http.createServer((req, res) => {
         email_verified: req.user.email_verified !== false,
         phone: req.user.phone === undefined || req.user.phone === '' ? null : req.user.phone,
         created_at: req.user.created_at,
+      });
+    });
+  }
+
+  // ================= SAVED ADDRESSES =================
+  // One list per account, read and written whole. The npm-free users live in
+  // the '@users' dataset, so no schema change is needed on any driver.
+  const persistAddresses = () => {
+    if (useFirestore || useSupabase) writeJSON('@users', users);
+  };
+
+  if (req.method === 'GET' && url.split('?')[0] === '/api/addresses') {
+    return requireAuth(req, res, false, (req, res) =>
+      sendJson(res, 200, { addresses: parseAddresses(req.user.addresses) }),
+    );
+  }
+
+  if (req.method === 'POST' && url.split('?')[0] === '/api/addresses') {
+    return requireAuth(req, res, false, (req, res) =>
+      parseBody(req, (err, obj) => {
+        if (err) return bodyError(res, err);
+        const result = addAddress(req.user.addresses, obj || {});
+        if (!result.ok) return sendJson(res, 400, { error: result.error, details: result.details });
+        req.user.addresses = result.list;
+        persistAddresses();
+        audit('account.address_added', { userId: req.user.id, username: req.user.username, addressId: result.address.id });
+        return sendJson(res, 201, { address: result.address, addresses: result.list });
+      }),
+    );
+  }
+
+  if ((req.method === 'PUT' || req.method === 'DELETE') && /^\/api\/addresses\/\d+$/.test(url.split('?')[0])) {
+    const addressId = Number(url.split('?')[0].split('/').pop());
+    return requireAuth(req, res, false, (req, res) => {
+      if (req.method === 'DELETE') {
+        const result = removeAddress(req.user.addresses, addressId);
+        if (!result.ok) return sendJson(res, result.status || 400, { error: result.error });
+        req.user.addresses = result.list;
+        persistAddresses();
+        audit('account.address_deleted', { userId: req.user.id, username: req.user.username, addressId });
+        return sendJson(res, 200, { ok: true, addresses: result.list });
+      }
+      return parseBody(req, (err, obj) => {
+        if (err) return bodyError(res, err);
+        const result = updateAddress(req.user.addresses, addressId, obj || {});
+        if (!result.ok) return sendJson(res, result.status || 400, { error: result.error, details: result.details });
+        req.user.addresses = result.list;
+        persistAddresses();
+        audit('account.address_updated', { userId: req.user.id, username: req.user.username, addressId });
+        return sendJson(res, 200, { address: result.address, addresses: result.list });
       });
     });
   }

@@ -258,6 +258,14 @@ export function createApiClient({ baseUrl = "", getToken = () => null } = {}) {
   getInquiryReturnProof: ({ id }, params) => request('GET', '/api/order-inquiries/{id}/return-proof', { params: { id }, query: params }),
   // PUT /api/order-inquiries/{id}/return-requests/{requestId} — Review a return and record a demo refund decision (Sylver demo only)
   reviewInquiryReturnRequest: ({ id, requestId }, body) => request('PUT', '/api/order-inquiries/{id}/return-requests/{requestId}', { params: { id, requestId }, body }),
+  // GET /api/addresses — The account's saved delivery addresses
+  listAddresses: (_) => request('GET', '/api/addresses', {  }),
+  // POST /api/addresses — Save one more delivery address
+  createAddress: (body) => request('POST', '/api/addresses', { body }),
+  // PUT /api/addresses/{id} — Edit a saved address, or make it the default
+  updateAddress: ({ id }, body) => request('PUT', '/api/addresses/{id}', { params: { id }, body }),
+  // DELETE /api/addresses/{id} — Delete a saved address
+  deleteAddress: ({ id }) => request('DELETE', '/api/addresses/{id}', { params: { id } }),
   };
 }
 
