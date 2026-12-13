@@ -4,6 +4,8 @@ const { remoteStatus } = require('../../audit');
 const { status: backupStatus } = require('../../governance/backup-remote');
 const { targetMarginPercent } = require('../../insights/costing');
 const appVersions = require('../../app-versions');
+const { getPaymentDetails } = require('../../governance/settings');
+const { payMongoConfigError } = require('../../payments');
 
 // GET /api/meta — public build/driver identity (no auth: nothing sensitive).
 //
@@ -36,6 +38,26 @@ function normalizeCommit(raw) {
 function redactUrl(block) {
   return { ...block, url: null };
 }
+
+// GET /api/payment-details — public. Where a customer sends a manual payment.
+//
+// The store takes GCash and bank transfer without a gateway, so the customer
+// app has to show the real account details before the customer transfers. This
+// is public because the customer has not signed in yet at checkout, and it
+// exposes only what the store chooses to publish in Settings — never a token,
+// a key, or the settings document. An empty channel is reported as not
+// configured, so the app can say "contact the store" instead of showing blanks.
+router.get('/payment-details', (req, res) => {
+  res.json({
+    ok: true,
+    ...getPaymentDetails(),
+    // Is the QR Ph gateway usable on THIS deployment? A store that never
+    // connects PayMongo answers false, and the checkout then stops offering
+    // QR Ph instead of failing after the customer picks it. The manual
+    // channels need no such flag: their `configured` bit says it all.
+    gateway: { qrph_available: !payMongoConfigError() },
+  });
+});
 
 router.get('/meta', (req, res) => {
   res.json({

@@ -8,15 +8,21 @@ import { ADMIN_TIER, roleMeta } from '../../roles';
 import { brandSidebar, colors, company } from '../../theme';
 import usePageTitle from '../../hooks/usePageTitle';
 
-// Demo accounts the quick-fill grid populates — the three WEB PORTAL roles
-// (see src/roles.js). Staff is deliberately absent: per the role spec the
-// Inventory Staff experience is the MOBILE app only (QR scanning, counts,
-// adjustment requests) — the backend refuses a staff login sent with the
-// portal flag (403 portal_mobile_only). Kept in one place so the buttons and
-// the credential hints below can never drift apart.
+// Demo accounts the quick-fill grid populates — the WEB PORTAL roles people
+// actually sign in with (see src/roles.js).
+//
+// Staff is deliberately absent: per the role spec the Inventory Staff
+// experience is the MOBILE app only (QR scanning, counts, adjustment requests)
+// — the backend refuses a staff login sent with the portal flag (403
+// portal_mobile_only).
+//
+// Super Admin is absent too, and for a different reason: it holds EXACTLY the
+// same power as Owner (both are Admin tier + Management tier; no route treats
+// them differently), so offering it as a second button only asks the user to
+// choose between two identical doors. The role still exists for an optional IT
+// deputy — such an account signs in with its own username, not a demo button.
 const DEMO_ACCOUNTS = [
   { label: 'Owner', username: 'owner', password: 'owner123', note: 'full oversight' },
-  { label: 'Super Admin', username: 'superadmin', password: 'super123', note: 'accounts & roles' },
   { label: 'Admin', username: 'admin', password: 'admin123', note: 'products & approvals' },
 ];
 
@@ -273,7 +279,8 @@ export default function LoginPage({ onLogin }) {
             </Typography>
             <Typography variant="body2" sx={{ color: colors.textSecondary, mb: 3 }}>
               Use your admin credentials to manage products, inventory and orders.
-              Roles: Owner, Super Admin, Admin — Inventory Staff sign in from the mobile app instead.
+              Roles: Owner and Admin — an optional Super Admin has the same power as the Owner.
+              Inventory Staff sign in from the mobile app instead.
             </Typography>
 
             {/* Demo quick-fill: one tap per role populates the account, then

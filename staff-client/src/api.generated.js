@@ -148,6 +148,8 @@ export function createApiClient({ baseUrl = "", getToken = () => null } = {}) {
   deleteLocation: ({ id }) => request('DELETE', '/api/locations/{id}', { params: { id } }),
   // GET /api/meta — Public build identity â€” name, package version, deployed git commit, storage driver, process start time
   getMeta: (_) => request('GET', '/api/meta', {  }),
+  // GET /api/payment-details — Public store payment details (GCash number and bank account)
+  getPaymentDetails: (_) => request('GET', '/api/payment-details', {  }),
   // GET /api/notifications — Paginated notification records (admin only)
   listNotifications: (params) => request('GET', '/api/notifications', { query: params }),
   // GET /api/notifications/{id} — Single notification record (admin only)

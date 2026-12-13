@@ -6,6 +6,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { sqlite, npmfree, bootBoth, teardown, call, shapeOf, both } = require('./harness');
+const { ORDER_TERMS_VERSION } = require('../catalog-orders/order-terms');
 
 before(async() => {
   await bootBoth();
@@ -1129,7 +1130,7 @@ test('contract: promote is admin-only and promotes a customer identically on bot
 
 // ===== QR Ph gateway / legacy GCash / delivered status =====
 
-test('contract: production GCash orders never receive a fake QR payment step', async() => {
+test('contract: production GCash and bank-transfer orders get a manual (non-gateway) payment step', async() => {
   const res = await both('POST /api/order-inquiries (gcash)', '/api/order-inquiries', {
     method: 'POST',
     auth: 'customer',
@@ -1143,13 +1144,18 @@ test('contract: production GCash orders never receive a fake QR payment step', a
       payment_method: 'gcash',
     },
   });
-  // Legacy GCash requests remain readable, but the backend never represents
-  // them as a real or demo gateway payment.
+  // The store takes GCash without a gateway: the step exists so the customer
+  // can submit a reference, but it carries no checkout URL and no QR, and it is
+  // never labelled as a gateway payment.
   for (const side of [sqlite, npmfree]) {
     const body = side === sqlite ? res.a.json : res.b.json;
     assert.strictEqual(body.ok, true);
     assert.ok(Number(body.id) > 0, `${side} returns an inquiry id`);
-    assert.strictEqual(body.payment, undefined);
+    assert.ok(body.payment, `${side} returns a manual payment step`);
+    assert.strictEqual(body.payment.payment_method, 'gcash');
+    assert.strictEqual(body.payment.payment_provider, 'manual');
+    assert.strictEqual(body.payment.payment_url, null);
+    assert.strictEqual(body.payment.payment_qr, null);
   }
 
   // The stored inquiry carries the payment fields on read-back.
@@ -1158,8 +1164,45 @@ test('contract: production GCash orders never receive a fake QR payment step', a
     const first = (list.json.data || list.json)[0];
     assert.strictEqual(first.payment_method, 'gcash');
     assert.strictEqual(first.payment_status, 'unpaid');
-    assert.strictEqual(first.payment_reference, null);
+    assert.match(String(first.payment_reference), /^GCASH-\d{4}-[0-9A-F]{6}$/);
     assert.strictEqual(first.payment_qr, null);
+  }
+});
+
+// Bank transfer is a first-class production method: the order is accepted, the
+// customer submits the deposit reference, and staff are the ones who mark it
+// paid. Runs against both backends because both enforce the list.
+test('contract: production bank transfer is accepted and takes a reference for staff to verify', async() => {
+  const placed = await both('POST /api/order-inquiries (bank_transfer)', '/api/order-inquiries', {
+    method: 'POST',
+    auth: 'customer',
+    body: {
+      customer_name: 'Bank Tester',
+      customer_email: 'bank@test.com',
+      products: [{ name: 'Butterscotch Sauce', qty: 1, price: 1070 }],
+      estimated_cost: 1070,
+      payment_method: 'bank_transfer',
+      terms_accepted: true,
+      terms_version: ORDER_TERMS_VERSION,
+    },
+  });
+  for (const side of [sqlite, npmfree]) {
+    const body = side === sqlite ? placed.a.json : placed.b.json;
+    assert.strictEqual(body.ok, true, `${side} accepts a bank-transfer order`);
+    assert.strictEqual(body.payment.payment_method, 'bank_transfer');
+    assert.strictEqual(body.payment.payment_provider, 'manual');
+    assert.strictEqual(body.payment.payment_url, null);
+  }
+
+  for (const side of [sqlite, npmfree]) {
+    const order = side === sqlite ? placed.a.json : placed.b.json;
+    const submitted = await call(side.url, `/api/order-inquiries/${order.id}/payment`, {
+      method: 'PUT',
+      token: side.token.customer,
+      body: { customer_reference: 'BPI-8897123' },
+    });
+    assert.strictEqual(submitted.status, 200, `${side} takes the deposit reference`);
+    assert.strictEqual(submitted.json.payment_status, 'pending_verification');
   }
 });
 

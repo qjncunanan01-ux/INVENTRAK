@@ -1718,6 +1718,18 @@ const server = http.createServer((req, res) => {
   // own copy of the shape; the contract test compares the keys, so a change in
   // one and not the other fails CI.
   const redactUrl = (block) => ({ ...block, url: null });
+  // Public store payment details — mirrors routes/system/meta.js on the SQLite
+  // backend. The customer reads these before signing in, at the payment step.
+  if (req.method === 'GET' && url.split('?')[0] === '/api/payment-details') {
+    return sendJson(res, 200, {
+      ok: true,
+      ...settings.getPaymentDetails(),
+      // Same shape as the SQLite backend: false means QR Ph cannot work here,
+      // so the checkout must not offer it.
+      gateway: { qrph_available: !payMongoConfigError() },
+    });
+  }
+
   // Nothing sensitive: name, version, deploy commit, storage driver, uptime.
   if (req.method === 'GET' && url.split('?')[0] === '/api/meta') {
     let commit = null;
@@ -4922,7 +4934,7 @@ const server = http.createServer((req, res) => {
         if (['fulfilled', 'delivered'].includes(updatedStatus) && order.fulfillment_method === 'courier' && order.payment_status !== 'paid') {
           return sendJson(res, 409, { error: 'Courier delivery must be paid and verified before dispatch' });
         }
-        if (!SYLVER_POLICY_DEMO && updatedStatus === 'preparing' && ['qrph', 'gcash', 'other'].includes(order.payment_method) && order.payment_status !== 'paid') {
+        if (!SYLVER_POLICY_DEMO && updatedStatus === 'preparing' && ['qrph', 'gcash', 'bank_transfer', 'other'].includes(order.payment_method) && order.payment_status !== 'paid') {
           return sendJson(res, 409, { error: 'Verify payment before preparing this order' });
         }
         if (!SYLVER_POLICY_DEMO && updatedStatus === 'rejected' && order.payment_status === 'paid') {
@@ -4933,7 +4945,7 @@ const server = http.createServer((req, res) => {
           return sendJson(res, 409, { error: 'Record and verify the full payment before marking the order delivered' });
         }
         if (mustCommitStock) {
-          if (['gcash', 'qrph', 'other', 'card'].includes(order.payment_method) && order.payment_status !== 'paid') {
+          if (['gcash', 'bank_transfer', 'qrph', 'other', 'card'].includes(order.payment_method) && order.payment_status !== 'paid') {
             return sendJson(res, 409, { error: 'Payment must be verified before this inquiry can be fulfilled' });
           }
           if (order.inventory_reserved_at) {
@@ -5453,7 +5465,9 @@ const server = http.createServer((req, res) => {
         : null;
       // Checkout fields (optional but validated when present) — mirrors the
       // SQLite backend: delivery_address <= 500 chars, payment_method enum.
-      const validPayments = SYLVER_POLICY_DEMO ? [...PAYMENT_METHODS, ...(creditCustomer ? ['credit'] : [])] : ['cod', 'gcash', 'qrph', 'other'];
+      // Same rule as the SQLite server: a deployed store takes GCash and bank
+      // transfer without a gateway (owner publishes the details in Settings).
+      const validPayments = SYLVER_POLICY_DEMO ? [...PAYMENT_METHODS, ...(creditCustomer ? ['credit'] : [])] : ['cod', 'gcash', 'bank_transfer', 'qrph', 'other'];
       if (obj.delivery_address !== undefined && String(obj.delivery_address).length > 500) {
         return sendJson(res, 400, {
           error: 'Validation failed',
@@ -5891,12 +5905,12 @@ const server = http.createServer((req, res) => {
           if (!mine) return sendJson(res, 403, { error: 'Not your inquiry' });
         }
 
-        if (order.payment_method !== 'gcash') {
-          return sendJson(res, 400, { error: 'Only legacy GCash receipt references can be submitted for verification' });
+        if (!['gcash', 'bank_transfer'].includes(order.payment_method)) {
+          return sendJson(res, 400, { error: 'Only GCash or bank-transfer receipt references can be submitted for verification' });
         }
         const customerReference = String(obj.customer_reference || '').trim();
         if (customerReference.length < 5 || customerReference.length > 100 || !/^[A-Za-z0-9\- ]+$/.test(customerReference)) {
-          return sendJson(res, 400, { error: 'Enter a valid GCash receipt reference (5–100 letters, numbers, spaces, or dashes)' });
+          return sendJson(res, 400, { error: 'Enter a valid receipt reference (5–100 letters, numbers, spaces, or dashes)' });
         }
         if (!['unpaid', 'pending_verification'].includes(order.payment_status)) {
           return sendJson(res, 409, { error: `This payment is already ${order.payment_status}` });

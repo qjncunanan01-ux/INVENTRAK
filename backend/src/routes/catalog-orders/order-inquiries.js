@@ -242,7 +242,7 @@ router.put('/:id', authenticateToken, adminOnly, (req, res) => {
   if (['fulfilled', 'delivered'].includes(updatedStatus) && existing.fulfillment_method === 'courier' && existing.payment_status !== 'paid') {
     return res.status(409).json({ error: 'Courier delivery must be paid and verified before dispatch' });
   }
-  if (!SYLVER_POLICY_DEMO && updatedStatus === 'preparing' && ['qrph', 'gcash', 'other'].includes(existing.payment_method) && existing.payment_status !== 'paid') {
+  if (!SYLVER_POLICY_DEMO && updatedStatus === 'preparing' && ['qrph', 'gcash', 'bank_transfer', 'other'].includes(existing.payment_method) && existing.payment_status !== 'paid') {
     return res.status(409).json({ error: 'Verify payment before preparing this order' });
   }
   if (!SYLVER_POLICY_DEMO && updatedStatus === 'rejected' && existing.payment_status === 'paid') {
@@ -253,7 +253,7 @@ router.put('/:id', authenticateToken, adminOnly, (req, res) => {
     return res.status(409).json({ error: 'Record and verify the full payment before marking the order delivered' });
   }
   if (mustCommitStock) {
-    if (['gcash', 'qrph', 'other', 'card'].includes(existing.payment_method) && existing.payment_status !== 'paid') {
+    if (['gcash', 'bank_transfer', 'qrph', 'other', 'card'].includes(existing.payment_method) && existing.payment_status !== 'paid') {
       return res.status(409).json({ error: 'Payment must be verified before this inquiry can be fulfilled' });
     }
     if (existing.inventory_reserved_at) {
@@ -728,9 +728,13 @@ router.post('/', validate({
     ? (db.prepare('SELECT id, user_id FROM customers WHERE user_id = ?').get(userId) || db.prepare('SELECT id, user_id FROM customers WHERE user_id IS NULL AND lower(email) = lower(?)').get(account.email))
     : null;
   const existingCreditCustomer = creditCustomer;
+  // A deployed store takes GCash and bank transfer WITHOUT a payment gateway:
+  // the owner publishes the GCash number and bank account in Settings, the
+  // customer transfers and submits the reference, and staff verify it. QR Ph
+  // stays available for stores that do connect PayMongo.
   const validPayments = SYLVER_POLICY_DEMO
     ? [...PAYMENT_METHODS, ...(existingCreditCustomer ? ['credit'] : [])]
-    : ['cod', 'gcash', 'qrph', 'other'];
+    : ['cod', 'gcash', 'bank_transfer', 'qrph', 'other'];
   if (delivery_address !== undefined && String(delivery_address).length > 500) {
     return res.status(400).json({ error: 'Validation failed', details: ['delivery_address must be at most 500 characters'] });
   }
@@ -1139,11 +1143,11 @@ router.put('/:id/payment', authenticateToken, (req, res) => {
 
   const now = new Date().toISOString();
   const customerReference = String(req.body.customer_reference || '').trim();
-  if (existing.payment_method !== 'gcash') {
-    return res.status(400).json({ error: 'Only legacy GCash receipt references can be submitted for verification' });
+  if (!['gcash', 'bank_transfer'].includes(existing.payment_method)) {
+    return res.status(400).json({ error: 'Only GCash or bank-transfer receipt references can be submitted for verification' });
   }
   if (customerReference.length < 5 || customerReference.length > 100 || !/^[A-Za-z0-9\- ]+$/.test(customerReference)) {
-    return res.status(400).json({ error: 'Enter a valid GCash receipt reference (5–100 letters, numbers, spaces, or dashes)' });
+    return res.status(400).json({ error: 'Enter a valid receipt reference (5–100 letters, numbers, spaces, or dashes)' });
   }
   if (!['unpaid', 'pending_verification'].includes(existing.payment_status)) {
     return res.status(409).json({ error: `This payment is already ${existing.payment_status}` });

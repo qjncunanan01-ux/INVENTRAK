@@ -42,6 +42,9 @@ backend/data/revoked-tokens.json
 # locally — never seed data, so they must not be committed.
 backend/data/@*
 backend/data/*.db
+# Runtime settings written by src/governance/settings.js when INVENTRAK_DATA_DIR
+# is unset. Local state, never source: it holds the last saved values.
+backend/src/data/
 backend/data/*.db-wal
 backend/data/*.db-shm
 backend/data/*.tmp

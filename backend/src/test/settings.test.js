@@ -158,6 +158,78 @@ test('settings: fsn_window_days LIVE-affects the FSN endpoint default', async() 
   }
 });
 
+test('settings: payment details are saved for the owner and published to customers', async() => {
+  for (const side of [sqlite, npmfree]) {
+    // Start from cleared channels. The settings module memoises for a second,
+    // so deleting the file is not enough to prove the unconfigured shape — a
+    // real empty save is what an operator would do before publishing anything.
+    await call(side.url, '/api/settings', {
+      method: 'PUT',
+      token: side.token.owner,
+      body: {
+        payment_gcash_number: '',
+        payment_gcash_name: '',
+        payment_bank_name: '',
+        payment_bank_account_name: '',
+        payment_bank_account_number: '',
+        payment_notes: '',
+      },
+    });
+    // Nothing published yet: both channels report configured=false, so the app
+    // says "contact the store" instead of printing a blank account number.
+    const before = await call(side.url, '/api/payment-details');
+    assert.strictEqual(before.status, 200, `${side}: payment details are public`);
+    assert.strictEqual(before.json.gcash.configured, false);
+    assert.strictEqual(before.json.bank.configured, false);
+    // The checkout hides QR Ph when this is false, so the flag must always be
+    // a boolean on both servers (no PayMongo keys in the test environment).
+    assert.strictEqual(typeof before.json.gateway.qrph_available, 'boolean');
+    assert.strictEqual(before.json.gateway.qrph_available, false, `${side}: no gateway configured`);
+
+    // A non-string value is refused, not coerced.
+    const bad = await call(side.url, '/api/settings', {
+      method: 'PUT',
+      token: side.token.owner,
+      body: { payment_gcash_number: 9171234567 },
+    });
+    assert.strictEqual(bad.status, 400, `${side}: a numeric GCash number is refused`);
+
+    const put = await call(side.url, '/api/settings', {
+      method: 'PUT',
+      token: side.token.owner,
+      body: {
+        payment_gcash_number: '  09171234567  ',
+        payment_gcash_name: 'Sylver Restaurant and Coffee Supplies',
+        payment_bank_name: 'BPI',
+        payment_bank_account_name: 'Sylver Restaurant and Coffee Supplies',
+        payment_bank_account_number: '001234567890',
+        payment_notes: 'Use the order number as the transfer note.',
+      },
+    });
+    assert.strictEqual(put.status, 200, `${side}: owner saves payment details`);
+    assert.strictEqual(put.json.settings.payment_gcash_number, '09171234567', 'trimmed');
+
+    const after = await call(side.url, '/api/payment-details');
+    assert.strictEqual(after.json.gcash.configured, true);
+    assert.strictEqual(after.json.gcash.number, '09171234567');
+    assert.strictEqual(after.json.bank.bank_name, 'BPI');
+    assert.strictEqual(after.json.bank.account_number, '001234567890', 'leading zeros survive');
+    assert.strictEqual(after.json.notes, 'Use the order number as the transfer note.');
+
+    // Clearing a channel hides it again (partial update, no reset of the rest).
+    await call(side.url, '/api/settings', {
+      method: 'PUT',
+      token: side.token.owner,
+      body: { payment_bank_name: '' },
+    });
+    const cleared = await call(side.url, '/api/payment-details');
+    assert.strictEqual(cleared.json.bank.configured, false, `${side}: an empty bank name hides the channel`);
+    assert.strictEqual(cleared.json.gcash.configured, true, 'the other channel is untouched');
+
+    resetSettingsFile();
+  }
+});
+
 test('settings: demo_accounts_disabled LIVE-blocks demo logins (generic error)', async() => {
   for (const side of [sqlite, npmfree]) {
     const put = await call(side.url, '/api/settings', {

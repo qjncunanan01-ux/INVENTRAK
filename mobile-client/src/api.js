@@ -384,6 +384,10 @@ export const createOrderInquiry = client.createOrderInquiry;
 export const cancelOrderInquiry = client.cancelOrderInquiry;
 export const submitDeliveryBooking = client.submitDeliveryBooking;
 export const updateInquiryPayment = client.updateInquiryPayment;
+// Public store payment details (GCash number, bank account) shown at the
+// payment step. Read before sign-in on purpose: the customer needs the account
+// before transferring, and the endpoint exposes only what Settings publishes.
+export const getPaymentDetails = client.getPaymentDetails;
 export const getOptimizationBulk = client.getOptimizationBulk;
 export const getOptimizationAbc = client.getOptimizationAbc;
 export const getOptimization = client.getOptimization;

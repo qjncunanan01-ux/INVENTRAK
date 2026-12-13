@@ -53,6 +53,28 @@ const DEFAULTS = Object.freeze({
   abc_a_threshold_percent: 70,
   abc_b_threshold_percent: 90,
   lot_allocation_policy: 'FEFO',
+  // Where customers send manual payments (GCash transfer or bank deposit).
+  // The customer app shows exactly what is stored here at the payment step, so
+  // an empty value means "the store has not published this channel yet" and the
+  // app tells the customer to contact the store instead of showing a blank.
+  payment_gcash_number: '',
+  payment_gcash_name: '',
+  payment_bank_name: '',
+  payment_bank_account_name: '',
+  payment_bank_account_number: '',
+  payment_notes: '',
+});
+
+// Text settings are stored trimmed and length-capped so a paste cannot put a
+// megabyte of text into a settings document, and so a phone number kept as
+// text never loses a leading zero or a "+".
+const STRING_SETTINGS = Object.freeze({
+  payment_gcash_number: 60,
+  payment_gcash_name: 120,
+  payment_bank_name: 120,
+  payment_bank_account_name: 120,
+  payment_bank_account_number: 60,
+  payment_notes: 500,
 });
 
 const LIMITS = Object.freeze({
@@ -96,10 +118,19 @@ function readAll() {
       merged[key] = LOT_ALLOCATION_POLICIES.includes(policy) ? policy : DEFAULTS[key];
       continue;
     }
+    if (STRING_SETTINGS[key]) {
+      merged[key] = normalizeString(stored[key], STRING_SETTINGS[key]);
+      continue;
+    }
     merged[key] = clamp(key, stored[key]);
   }
   memo = { at: now, value: merged };
   return merged;
+}
+
+function normalizeString(value, max) {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, max);
 }
 
 function clamp(key, value) {
@@ -200,6 +231,20 @@ function validateSettingsPatch(patch) {
     next[key] = key.endsWith('_days') || key === 'session_token_hours' ? Math.round(num) : num;
   }
 
+  for (const [key, max] of Object.entries(STRING_SETTINGS)) {
+    if (patch[key] === undefined) continue;
+    if (typeof patch[key] !== 'string') {
+      errors.push(`${key} must be a string`);
+      continue;
+    }
+    const value = patch[key].trim();
+    if (value.length > max) {
+      errors.push(`${key} must be at most ${max} characters`);
+      continue;
+    }
+    next[key] = value;
+  }
+
   if (patch.lot_allocation_policy !== undefined) {
     const policy = String(patch.lot_allocation_policy).toUpperCase();
     if (!LOT_ALLOCATION_POLICIES.includes(policy)) errors.push('lot_allocation_policy must be FEFO or FIFO');
@@ -259,8 +304,33 @@ function getInventoryAlgorithmSettings() {
   };
 }
 
+// The store's manual payment details, as the customer app should show them.
+// Each channel reports whether it is complete, so the app can hide a channel
+// the owner has not filled in rather than print an empty account number.
+function getPaymentDetails() {
+  const value = readAll();
+  const gcash = {
+    number: value.payment_gcash_number || '',
+    account_name: value.payment_gcash_name || '',
+  };
+  const bank = {
+    bank_name: value.payment_bank_name || '',
+    account_name: value.payment_bank_account_name || '',
+    account_number: value.payment_bank_account_number || '',
+  };
+  gcash.configured = Boolean(gcash.number && gcash.account_name);
+  bank.configured = Boolean(bank.bank_name && bank.account_number);
+  return {
+    gcash,
+    bank,
+    notes: value.payment_notes || '',
+  };
+}
+
 module.exports = {
   DEFAULTS,
+  STRING_SETTINGS,
+  getPaymentDetails,
   LIMITS,
   SETTINGS_FILE,
   getSettings,

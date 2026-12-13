@@ -44,11 +44,23 @@ function signEvent(event, secret = 'webhook-test-secret', timestamp = '179340000
   return { rawBody, signature: 't=' + timestamp + ',te=' + signature + ',li=' + signature };
 }
 
-test('COD and legacy production GCash do not create fake payment steps', async() => {
+test('COD and card create no payment step; GCash and bank transfer create only a manual one', async() => {
   assert.equal(await buildPaymentStep({ id: 1, amount: 100, paymentMethod: 'cod' }), null);
   if (!SYLVER_POLICY_DEMO) {
-    assert.equal(await buildPaymentStep({ id: 1, amount: 100, paymentMethod: 'gcash' }), null);
     assert.equal(await buildPaymentStep({ id: 1, amount: 100, paymentMethod: 'card' }), null);
+    // A deployed store takes GCash and bank transfer without a gateway, so the
+    // order does get a payment step — but a purely manual one. No checkout URL,
+    // no QR, and never the PayMongo provider: nothing here can be mistaken for
+    // a live gateway payment.
+    for (const method of ['gcash', 'bank_transfer']) {
+      const step = await buildPaymentStep({ id: 1, amount: 100, paymentMethod: method });
+      assert.ok(step, `${method} gets a manual payment step`);
+      assert.strictEqual(step.payment_method, method);
+      assert.strictEqual(step.payment_provider, 'manual');
+      assert.strictEqual(step.payment_url, null, `${method} has no checkout URL`);
+      assert.strictEqual(step.payment_qr, null, `${method} has no QR`);
+      assert.match(step.payment_reference, /^(GCASH|BANK)-0001-[0-9A-F]{6}$/);
+    }
   }
 });
 

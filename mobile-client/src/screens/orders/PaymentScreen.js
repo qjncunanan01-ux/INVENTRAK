@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react';
-import {
+import { useEffect, useMemo, useState } from 'react';import {
   Image,
   Linking,
   StyleSheet,
@@ -10,7 +9,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { listOrderInquiries, updateInquiryPayment } from '../../api';
+import { listOrderInquiries, updateInquiryPayment, getPaymentDetails } from '../../api';
 import { useThemeColors } from '../../theme-context';
 import Dialog from '../../Dialog';
 
@@ -22,6 +21,11 @@ export default function PaymentScreen({ route, navigation }) {
   const { inquiryId, payment } = route.params || {};
   const liveGateway = payment && payment.payment_provider === 'paymongo';
   const qrphGateway = liveGateway && payment.payment_method === 'qrph';
+  // GCash and bank transfer are manual in BOTH modes: the store publishes its
+  // own account details, the customer transfers and submits the reference, and
+  // staff verify it. Only the extra demo fields (amount / date / receipt image)
+  // are demo-only; the reference path is the real production path.
+  const manualReceipt = Boolean(payment) && ['gcash', 'bank_transfer'].includes(payment.payment_method);
   const sylverDemo = process.env.EXPO_PUBLIC_SYLVER_POLICY_DEMO === 'true';
   const [busy, setBusy] = useState(false);
   const [paymentResult, setPaymentResult] = useState(null);
@@ -33,6 +37,17 @@ export default function PaymentScreen({ route, navigation }) {
   const [errorMsg, setErrorMsg] = useState('');
   const [showError, setShowError] = useState(false);
   const [qrStatusMessage, setQrStatusMessage] = useState('');
+  const [storeDetails, setStoreDetails] = useState(null);
+  const [storeDetailsError, setStoreDetailsError] = useState('');
+
+  useEffect(() => {
+    if (!manualReceipt) return undefined;
+    let active = true;
+    getPaymentDetails({})
+      .then((data) => { if (active) setStoreDetails(data || null); })
+      .catch(() => { if (active) setStoreDetailsError('Could not load the store payment details. Ask the store where to send your payment.'); });
+    return () => { active = false; };
+  }, [manualReceipt]);
 
   const goToOrders = () => navigation.navigate('InquiryHistory');
 
@@ -55,8 +70,8 @@ export default function PaymentScreen({ route, navigation }) {
   };
 
   const submitPayment = async() => {
-    const isManualSylverPayment = sylverDemo && ['gcash', 'bank_transfer'].includes(payment.payment_method);
-    if ((payment.payment_method === 'gcash' || isManualSylverPayment) && !/^[A-Za-z0-9\- ]{5,100}$/.test(customerReference.trim())) {
+    const isManualSylverPayment = sylverDemo && manualReceipt;
+    if (manualReceipt && !/^[A-Za-z0-9\- ]{5,100}$/.test(customerReference.trim())) {
       setReferenceTouched(true);
       return;
     }
@@ -152,7 +167,7 @@ export default function PaymentScreen({ route, navigation }) {
             ? 'PayMongo confirmed your QR Ph payment. Your order status is now updated.'
             : paymentResult === 'paid'
               ? 'This was a simulated card transaction. No card was charged. The store will review your order.'
-              : 'The store will verify your GCash receipt reference. The order will stay unpaid until the store confirms it.'}
+              : 'The store will check the payment reference you submitted. The order stays unpaid until the store confirms it.'}
         </Text>
         {/* Clear next step instead of a dead-end confirmation: the paid state
             must lead somewhere (Alert.alert would be invisible on web). */}
@@ -169,7 +184,7 @@ export default function PaymentScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>{qrphGateway ? 'Pay with QR Ph' : payment.payment_method === 'card' ? 'Demo card transaction' : payment.payment_method === 'bank_transfer' ? 'Bank transfer receipt' : payment.payment_method === 'gcash' ? 'Pay via GCash' : 'Order payment'}</Text>
+      <Text style={styles.title}>{qrphGateway ? 'Pay with QR Ph' : payment.payment_method === 'card' ? 'Demo card transaction' : payment.payment_method === 'bank_transfer' ? 'Pay by bank transfer' : payment.payment_method === 'gcash' ? 'Pay via GCash' : 'Order payment'}</Text>
       <Text style={styles.subtitle}>
         {qrphGateway
           ? 'Continue to PayMongo’s secure checkout to show a single-use QR Ph for this order. Use GCash or another participating bank or e-wallet, following the checkout instructions. PayMongo confirms payment automatically.'
@@ -177,7 +192,7 @@ export default function PaymentScreen({ route, navigation }) {
             ? 'This demo creates a transaction record only. Do not enter card details; no real card is charged.'
             : liveGateway
               ? 'Pay using the secure checkout link or QR, then enter the receipt reference from your GCash confirmation. The store verifies it.'
-              : 'No live GCash gateway is configured. Contact Sylver for its current GCash payment details, then enter the receipt reference from your transfer. The store verifies it.'}
+              : 'Transfer the amount to the store account shown below, then enter the reference number from your app or deposit slip. Staff check it before your order moves on.'}
       </Text>
 
       {payment.payment_method === 'card' ? (
@@ -199,13 +214,44 @@ export default function PaymentScreen({ route, navigation }) {
             <Image source={{ uri: payment.payment_qr }} style={styles.qr} resizeMode="contain" />
           ) : null}
         </View>
+      ) : manualReceipt ? (
+        <View style={styles.payToCard}>
+          <Text style={styles.payToTitle}>Send your payment to</Text>
+          {payment.payment_method === 'gcash' ? (
+            storeDetails && storeDetails.gcash && storeDetails.gcash.configured ? (
+              <>
+                <Text style={styles.payToLine}>GCash number: {storeDetails.gcash.number}</Text>
+                <Text style={styles.payToLine}>Account name: {storeDetails.gcash.account_name}</Text>
+              </>
+            ) : (
+              <Text style={styles.payToBody}>
+                {storeDetailsError || 'The store has not published its GCash number yet. Contact the store before sending money.'}
+              </Text>
+            )
+          ) : (
+            storeDetails && storeDetails.bank && storeDetails.bank.configured ? (
+              <>
+                <Text style={styles.payToLine}>Bank: {storeDetails.bank.bank_name}</Text>
+                <Text style={styles.payToLine}>Account name: {storeDetails.bank.account_name}</Text>
+                <Text style={styles.payToLine}>Account number: {storeDetails.bank.account_number}</Text>
+              </>
+            ) : (
+              <Text style={styles.payToBody}>
+                {storeDetailsError || 'The store has not published its bank account yet. Contact the store before sending money.'}
+              </Text>
+            )
+          )}
+          {storeDetails && storeDetails.notes ? <Text style={styles.payToBody}>{storeDetails.notes}</Text> : null}
+          <Text style={styles.payToBody}>
+            Send the exact amount of this order. Then enter the reference number below and submit it.
+          </Text>
+        </View>
       ) : (
         <View style={styles.demoCard}>
           <Text style={styles.demoCardGlyph}>₱</Text>
-          <Text style={styles.demoCardTitle}>Manual GCash verification</Text>
+          <Text style={styles.demoCardTitle}>Payment on collection</Text>
           <Text style={styles.demoCardBody}>
-            This demo does not receive money. Confirm the store&apos;s payment details
-            directly before transferring.
+            No online payment is needed for this order. Settle it with the store when you collect or receive it.
           </Text>
         </View>
       )}
@@ -219,10 +265,16 @@ export default function PaymentScreen({ route, navigation }) {
         ) : null}
         <Text style={styles.refLabel}>Order payment reference</Text>
         <Text style={styles.refCode}>{payment.payment_reference || '—'}</Text>
-        <Text style={styles.refHint}>{payment.payment_method === 'card' ? 'Demo transaction ID' : 'Use this reference if requested by the payment provider.'}</Text>
+        <Text style={styles.refHint}>
+          {payment.payment_method === 'card'
+            ? 'Demo transaction ID'
+            : manualReceipt
+              ? 'Quote this reference in the transfer note if your bank or wallet asks for one.'
+              : 'Use this reference if requested by the payment provider.'}
+        </Text>
       </View>
 
-      {!qrphGateway && (payment.payment_method === 'gcash' || (sylverDemo && payment.payment_method === 'bank_transfer')) ? (
+      {!qrphGateway && manualReceipt ? (
         <TextInput
           style={styles.referenceInput}
           value={customerReference}
@@ -231,17 +283,17 @@ export default function PaymentScreen({ route, navigation }) {
           placeholder={payment.payment_method === 'gcash' ? 'GCash receipt reference number' : 'Bank transfer reference number'}
           autoCapitalize="characters"
           maxLength={100}
-          accessibilityLabel="GCash receipt reference number"
+          accessibilityLabel="Payment receipt reference number"
         />
       ) : null}
-      {!qrphGateway && (payment.payment_method === 'gcash' || (sylverDemo && payment.payment_method === 'bank_transfer')) && referenceTouched && !/^[A-Za-z0-9\- ]{5,100}$/.test(customerReference.trim()) ? (
+      {!qrphGateway && manualReceipt && referenceTouched && !/^[A-Za-z0-9\- ]{5,100}$/.test(customerReference.trim()) ? (
         <Text style={styles.referenceError}>
-          Enter the receipt reference shown by GCash (5–100 letters, numbers,
-          spaces, or dashes).
+          Enter the reference shown by your bank or wallet (5–100 letters,
+          numbers, spaces, or dashes).
         </Text>
       ) : null}
 
-      {sylverDemo && ['gcash', 'bank_transfer'].includes(payment.payment_method) ? (
+      {sylverDemo && manualReceipt ? (
         <>
           <TextInput style={styles.referenceInput} value={paymentAmount} onChangeText={setPaymentAmount} keyboardType="decimal-pad" placeholder="Amount paid (PHP)" accessibilityLabel="Payment amount in PHP" />
           <TextInput style={styles.referenceInput} value={paymentDate} onChangeText={setPaymentDate} placeholder="Payment date (YYYY-MM-DD)" accessibilityLabel="Payment date" />
@@ -278,15 +330,15 @@ export default function PaymentScreen({ route, navigation }) {
           </Text>
         </>
       ) : <TouchableOpacity
-        style={[styles.btn, styles.btnPrimary, (payment.payment_method === 'gcash' || (sylverDemo && payment.payment_method === 'bank_transfer')) && !/^[A-Za-z0-9\- ]{5,100}$/.test(customerReference.trim()) && styles.btnDisabled]}
+        style={[styles.btn, styles.btnPrimary, manualReceipt && !/^[A-Za-z0-9\- ]{5,100}$/.test(customerReference.trim()) && styles.btnDisabled]}
         onPress={submitPayment}
-        disabled={busy || ((payment.payment_method === 'gcash' || (sylverDemo && payment.payment_method === 'bank_transfer')) && (!/^[A-Za-z0-9\- ]{5,100}$/.test(customerReference.trim()) || (sylverDemo && !proofData)))}
+        disabled={busy || (manualReceipt && (!/^[A-Za-z0-9\- ]{5,100}$/.test(customerReference.trim()) || (sylverDemo && !proofData)))}
       >
         <Text style={styles.btnPrimaryText}>
           {busy ? 'Submitting...' : payment.payment_method === 'card' ? 'Complete demo transaction' : sylverDemo ? 'Submit payment for review' : 'Submit receipt reference'}
         </Text>
       </TouchableOpacity>}
-      {payment.payment_method === 'gcash' || (sylverDemo && payment.payment_method === 'bank_transfer') ? <Text style={styles.hint}>Payment remains unverified until the store checks your receipt.</Text> : null}
+      {manualReceipt ? <Text style={styles.hint}>The order stays unpaid until the store verifies your payment.</Text> : null}
 
       {/* Payment error dialog (cross-platform) */}
       <Dialog
@@ -326,6 +378,10 @@ const createStyles = (colors) => StyleSheet.create({
     marginBottom: 12,
     padding: 14,
   },
+  payToCard: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 16, borderWidth: 1, marginBottom: 16, padding: 18 },
+  payToTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', marginBottom: 8, textAlign: 'center' },
+  payToLine: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', lineHeight: 22, textAlign: 'center' },
+  payToBody: { color: colors.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 8, textAlign: 'center' },
   qrCard: {
     alignSelf: 'center',
     backgroundColor: '#fff',

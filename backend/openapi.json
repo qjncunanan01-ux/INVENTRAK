@@ -1794,7 +1794,8 @@
         ],
         "operationId": "getHealth",
         "summary": "Public liveness and readiness probe — 200 only when the service and its database are usable",
-        "description": "Render's healthCheckPath and the keep-alive workflow poll this. Every request is served from an in-memory cache, so a liveness-only probe reported healthy long after the database had become unreachable. This one performs a cheap read against the active store (SQLite: SELECT 1; Supabase/Firestore: one indexed document read; JSON driver: the data directory is writable) and answers 503 with database=unreachable when that fails.",        "responses": {
+        "description": "Render's healthCheckPath and the keep-alive workflow poll this. Every request is served from an in-memory cache, so a liveness-only probe reported healthy long after the database had become unreachable. This one performs a cheap read against the active store (SQLite: SELECT 1; Supabase/Firestore: one indexed document read; JSON driver: the data directory is writable) and answers 503 with database=unreachable when that fails.",
+        "responses": {
           "200": {
             "description": "Service is up",
             "content": {
@@ -1979,29 +1980,99 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["generated_at", "count", "items"],
+                  "required": [
+                    "generated_at",
+                    "count",
+                    "items"
+                  ],
                   "properties": {
-                    "generated_at": { "type": "string", "format": "date-time" },
-                    "count": { "type": "integer", "minimum": 0 },
+                    "generated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
                     "items": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["product_id", "product_name", "on_hand", "critical_level", "reorder_point", "trigger_level", "safety_stock", "economic_order_quantity", "annual_demand", "lead_time_days", "recommended_quantity", "recommendation_basis", "urgency"],
+                        "required": [
+                          "product_id",
+                          "product_name",
+                          "on_hand",
+                          "critical_level",
+                          "reorder_point",
+                          "trigger_level",
+                          "safety_stock",
+                          "economic_order_quantity",
+                          "annual_demand",
+                          "lead_time_days",
+                          "recommended_quantity",
+                          "recommendation_basis",
+                          "urgency"
+                        ],
                         "properties": {
-                          "product_id": { "type": "integer", "minimum": 1 },
-                          "product_name": { "type": "string" },
-                          "on_hand": { "type": "number", "minimum": 0 },
-                          "critical_level": { "type": "number", "minimum": 0 },
-                          "reorder_point": { "type": "number", "minimum": 0 },
-                          "trigger_level": { "type": "number", "minimum": 0 },
-                          "safety_stock": { "type": "number", "minimum": 0 },
-                          "economic_order_quantity": { "type": "number", "minimum": 0 },
-                          "annual_demand": { "type": "number", "minimum": 0 },
-                          "lead_time_days": { "type": "integer", "minimum": 1 },
-                          "recommended_quantity": { "type": "integer", "minimum": 1, "nullable": true },
-                          "recommendation_basis": { "type": "string", "enum": ["eoq", "manual_review"] },
-                          "urgency": { "type": "string", "enum": ["out_of_stock", "critical", "reorder"] }
+                          "product_id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "product_name": {
+                            "type": "string"
+                          },
+                          "on_hand": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "critical_level": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "reorder_point": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "trigger_level": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "safety_stock": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "economic_order_quantity": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "annual_demand": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "lead_time_days": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "recommended_quantity": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "nullable": true
+                          },
+                          "recommendation_basis": {
+                            "type": "string",
+                            "enum": [
+                              "eoq",
+                              "manual_review"
+                            ]
+                          },
+                          "urgency": {
+                            "type": "string",
+                            "enum": [
+                              "out_of_stock",
+                              "critical",
+                              "reorder"
+                            ]
+                          }
                         }
                       }
                     }
@@ -2010,8 +2081,12 @@
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
@@ -2455,6 +2530,28 @@
                       "format": "date-time"
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/payment-details": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "getPaymentDetails",
+        "summary": "Public store payment details (GCash number and bank account)",
+        "description": "The store accepts GCash and bank transfer without a payment gateway: the customer transfers to these accounts and submits the reference, and staff verify it. Public because the customer reads it before signing in at checkout. Exposes only what the owner publishes in Settings.",
+        "responses": {
+          "200": {
+            "description": "Published payment details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDetails"
                 }
               }
             }
@@ -3011,13 +3108,38 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "product_id": { "type": "integer" },
-                          "name": { "type": "string" },
-                          "max": { "type": "integer" },
-                          "scope": { "type": "string", "enum": ["per_order", "across_orders"] },
-                          "period": { "type": "string", "enum": ["order", "day", "week", "month", "lifetime"] },
-                          "used": { "type": "integer" },
-                          "remaining": { "type": "integer" }
+                          "product_id": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "max": {
+                            "type": "integer"
+                          },
+                          "scope": {
+                            "type": "string",
+                            "enum": [
+                              "per_order",
+                              "across_orders"
+                            ]
+                          },
+                          "period": {
+                            "type": "string",
+                            "enum": [
+                              "order",
+                              "day",
+                              "week",
+                              "month",
+                              "lifetime"
+                            ]
+                          },
+                          "used": {
+                            "type": "integer"
+                          },
+                          "remaining": {
+                            "type": "integer"
+                          }
                         }
                       }
                     }
@@ -3123,17 +3245,25 @@
     },
     "/api/order-inquiries/{id}/delivery-booking": {
       "put": {
-        "tags": ["Order Inquiries"],
+        "tags": [
+          "Order Inquiries"
+        ],
         "operationId": "submitDeliveryBooking",
         "summary": "Record a customer-booked Lalamove delivery",
         "description": "The customer books with Lalamove directly after the store marks a courier order ready for pickup. INVENTRAK stores the reference and optional Lalamove share link; it does not create, pay for, or track the courier booking and does not change the order status.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
-            "schema": { "type": "integer" }
+            "schema": {
+              "type": "integer"
+            }
           }
         ],
         "requestBody": {
@@ -3142,10 +3272,22 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["booking_reference"],
+                "required": [
+                  "booking_reference"
+                ],
                 "properties": {
-                  "booking_reference": { "type": "string", "minLength": 1, "maxLength": 120 },
-                  "booking_url": { "type": "string", "format": "uri", "maxLength": 2000, "nullable": true, "description": "Optional HTTPS share link hosted on lalamove.com or one of its subdomains." }
+                  "booking_reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "booking_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2000,
+                    "nullable": true,
+                    "description": "Optional HTTPS share link hosted on lalamove.com or one of its subdomains."
+                  }
                 },
                 "additionalProperties": false
               }
@@ -3159,16 +3301,33 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["ok", "delivery_booking"],
+                  "required": [
+                    "ok",
+                    "delivery_booking"
+                  ],
                   "properties": {
-                    "ok": { "type": "boolean" },
+                    "ok": {
+                      "type": "boolean"
+                    },
                     "delivery_booking": {
                       "type": "object",
-                      "required": ["reference", "booked_at"],
+                      "required": [
+                        "reference",
+                        "booked_at"
+                      ],
                       "properties": {
-                        "reference": { "type": "string" },
-                        "url": { "type": "string", "format": "uri", "nullable": true },
-                        "booked_at": { "type": "string", "format": "date-time" }
+                        "reference": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri",
+                          "nullable": true
+                        },
+                        "booked_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
                       }
                     }
                   }
@@ -3176,11 +3335,21 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/Conflict" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
         }
       }
     },
@@ -6012,12 +6181,21 @@
           },
           "limit_scope": {
             "type": "string",
-            "enum": ["per_order", "across_orders"],
+            "enum": [
+              "per_order",
+              "across_orders"
+            ],
             "description": "per_order caps a single basket; across_orders caps the total over the period."
           },
           "limit_period": {
             "type": "string",
-            "enum": ["order", "day", "week", "month", "lifetime"],
+            "enum": [
+              "order",
+              "day",
+              "week",
+              "month",
+              "lifetime"
+            ],
             "description": "The restriction window for across_orders limits."
           }
         }
@@ -6089,11 +6267,20 @@
           },
           "limit_scope": {
             "type": "string",
-            "enum": ["per_order", "across_orders"]
+            "enum": [
+              "per_order",
+              "across_orders"
+            ]
           },
           "limit_period": {
             "type": "string",
-            "enum": ["order", "day", "week", "month", "lifetime"]
+            "enum": [
+              "order",
+              "day",
+              "week",
+              "month",
+              "lifetime"
+            ]
           }
         }
       },
@@ -6403,14 +6590,34 @@
       },
       "StockMovementResult": {
         "type": "object",
-        "required": ["ok", "quantity", "unit", "entered_quantity", "entered_unit", "message"],
+        "required": [
+          "ok",
+          "quantity",
+          "unit",
+          "entered_quantity",
+          "entered_unit",
+          "message"
+        ],
         "properties": {
-          "ok": { "type": "boolean" },
-          "quantity": { "type": "number", "description": "Quantity converted to the product's configured unit." },
-          "unit": { "type": "string" },
-          "entered_quantity": { "type": "number" },
-          "entered_unit": { "type": "string" },
-          "message": { "type": "string" }
+          "ok": {
+            "type": "boolean"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity converted to the product's configured unit."
+          },
+          "unit": {
+            "type": "string"
+          },
+          "entered_quantity": {
+            "type": "number"
+          },
+          "entered_unit": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
         }
       },
       "PromoteRequest": {
@@ -6839,8 +7046,41 @@
           },
           "lot_allocation_policy": {
             "type": "string",
-            "enum": ["FEFO", "FIFO"],
+            "enum": [
+              "FEFO",
+              "FIFO"
+            ],
             "description": "FEFO prioritizes earliest expiry; FIFO prioritizes earliest received_at."
+          },
+          "payment_gcash_number": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "GCash mobile number the customer sends money to (kept as text so a leading 0 or + survives)."
+          },
+          "payment_gcash_name": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Name registered on the GCash account, shown with the number at checkout."
+          },
+          "payment_bank_name": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Bank that holds the store account, for example BPI or BDO."
+          },
+          "payment_bank_account_name": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Account name on the store bank account."
+          },
+          "payment_bank_account_number": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "Store bank account number (text, so leading zeros survive)."
+          },
+          "payment_notes": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional instructions printed under the payment details, for example a branch or a cutoff time."
           }
         }
       },
@@ -6903,7 +7143,40 @@
           },
           "lot_allocation_policy": {
             "type": "string",
-            "enum": ["FEFO", "FIFO"]
+            "enum": [
+              "FEFO",
+              "FIFO"
+            ]
+          },
+          "payment_gcash_number": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "GCash mobile number the customer sends money to (kept as text so a leading 0 or + survives)."
+          },
+          "payment_gcash_name": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Name registered on the GCash account, shown with the number at checkout."
+          },
+          "payment_bank_name": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Bank that holds the store account, for example BPI or BDO."
+          },
+          "payment_bank_account_name": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Account name on the store bank account."
+          },
+          "payment_bank_account_number": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "Store bank account number (text, so leading zeros survive)."
+          },
+          "payment_notes": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional instructions printed under the payment details, for example a branch or a cutoff time."
           }
         }
       },
@@ -7817,7 +8090,10 @@
           "refund_status": {
             "type": "string",
             "nullable": true,
-            "enum": ["review", null],
+            "enum": [
+              "review",
+              null
+            ],
             "description": "'review' when the order was cancelled after money was collected."
           },
           "created_at": {
@@ -8014,7 +8290,10 @@
           },
           "receipt_method": {
             "type": "string",
-            "enum": ["gcash", "bank_transfer"],
+            "enum": [
+              "gcash",
+              "bank_transfer"
+            ],
             "description": "Receipt channel used to settle an approved existing credit order."
           },
           "customer_reference": {
@@ -8161,12 +8440,25 @@
           },
           "assumptions": {
             "type": "object",
-            "required": ["orderingCost", "annualHoldingRate", "leadTimeDays", "serviceLevelZScore"],
+            "required": [
+              "orderingCost",
+              "annualHoldingRate",
+              "leadTimeDays",
+              "serviceLevelZScore"
+            ],
             "properties": {
-              "orderingCost": { "type": "number" },
-              "annualHoldingRate": { "type": "number" },
-              "leadTimeDays": { "type": "integer" },
-              "serviceLevelZScore": { "type": "number" }
+              "orderingCost": {
+                "type": "number"
+              },
+              "annualHoldingRate": {
+                "type": "number"
+              },
+              "leadTimeDays": {
+                "type": "integer"
+              },
+              "serviceLevelZScore": {
+                "type": "number"
+              }
             }
           }
         }
@@ -10314,8 +10606,68 @@
           "refund_status": {
             "type": "string",
             "nullable": true,
-            "enum": ["review", null],
+            "enum": [
+              "review",
+              null
+            ],
             "description": "'review' when the order was cancelled after payment was collected, so the console shows it in the refund queue."
+          }
+        }
+      },
+      "PaymentDetails": {
+        "type": "object",
+        "description": "Where a customer sends a manual payment. The store takes GCash and bank transfer without a payment gateway, so these are the store's own account details. A channel with configured=false has not been published by the owner.",
+        "required": [
+          "ok",
+          "gcash",
+          "bank"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "gcash": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string"
+              },
+              "account_name": {
+                "type": "string"
+              },
+              "configured": {
+                "type": "boolean"
+              }
+            }
+          },
+          "bank": {
+            "type": "object",
+            "properties": {
+              "bank_name": {
+                "type": "string"
+              },
+              "account_name": {
+                "type": "string"
+              },
+              "account_number": {
+                "type": "string"
+              },
+              "configured": {
+                "type": "boolean"
+              }
+            }
+          },
+          "notes": {
+            "type": "string"
+          },
+          "gateway": {
+            "type": "object",
+            "description": "Payment channels that are not manual. qrph_available is false on a store that never connected PayMongo, so the checkout must not offer QR Ph there.",
+            "properties": {
+              "qrph_available": {
+                "type": "boolean"
+              }
+            }
           }
         }
       }

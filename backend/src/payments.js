@@ -243,6 +243,22 @@ async function buildPaymentStep({ id, amount, description, email, paymentMethod 
       payment_provider: 'demo_manual',
     };
   }
+  // GCash and bank transfer without a gateway: the store publishes its own
+  // GCash number and bank account, the customer transfers and submits the
+  // reference, and staff verify it. This step carries a reference so the order
+  // has one on file — it never carries a checkout URL or a QR code, so nothing
+  // here can be mistaken for a live payment gateway.
+  if (paymentMethod === 'gcash' || paymentMethod === 'bank_transfer') {
+    const prefix = paymentMethod === 'gcash' ? 'GCASH' : 'BANK';
+    return {
+      payment_method: paymentMethod,
+      payment_status: 'unpaid',
+      payment_reference: `${prefix}-${String(id || '0').padStart(4, '0')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      payment_url: null,
+      payment_qr: null,
+      payment_provider: 'manual',
+    };
+  }
   if (paymentMethod !== 'qrph') return null;
 
   const session = await createPayMongoSession({ id, amount, description, email });

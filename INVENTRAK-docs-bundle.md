@@ -875,10 +875,10 @@ This document maps every OWASP security checklist item to the exact module, endp
 - **Features**: Token revocation on logout, MFA (TOTP) for admin, recovery codes
 
 ### 6. Check User Permissions 
-- **Implementation**: Five roles (owner, super_admin, admin, staff, customer) with distinct permission sets, resolved through explicit capability tiers
-- **Tiers**: `ADMIN_TIER` (admin, super_admin, owner) for every money/pricing/revenue route; `MANAGEMENT_TIER` (super_admin, owner) for account/role/permission management; `STAFF_TIER` (staff + the admin tiers) for daily inventory work
-- **Owner**: Full oversight + access decisions
-- **Super Admin**: Everything above plus system accounts, roles and permissions
+- **Implementation**: Five role names (owner, super_admin, admin, staff, customer), resolved through explicit capability tiers rather than per-route role checks
+- **Tiers**: `ADMIN_TIER` (admin, super_admin, owner) for every money/pricing/revenue route; `MANAGEMENT_TIER` (super_admin, owner) for account/role/permission management, reports, audit, backup and settings; `STAFF_TIER` (staff + the admin tiers) for daily inventory work
+- **Owner**: The management login the store uses — full oversight, settings, accounts and access decisions
+- **Super Admin**: The SAME permission set as Owner (both tiers list it identically, and no route names it alone). It is an optional second management login so one lost owner password cannot lock the store out of settings or accounts. The web login offers Owner and Admin as the demo logins; a Super Admin signs in with its own username.
 - **Admin**: Products, prices, inventory, inquiries, approvals, reports, analytics — may grant only staff/admin
 - **Staff**: Read-only inventory, scan stock, propose adjustments (cannot approve, and is denied every money surface: `/api/analytics/summary`, exports, `/api/reports`, `/api/sales`, `/api/alerts`, `/api/users`)
 - **Customer**: Own orders only, product catalog (QR scanning is a member feature on the mobile app)

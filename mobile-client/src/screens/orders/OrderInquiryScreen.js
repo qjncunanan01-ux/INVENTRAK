@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Button, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { apiGet, createOrderInquiry, getInventory, getMe, imageUrl, listAllProducts, useSessionUsername } from '../../api';
+import { apiGet, getPaymentDetails, createOrderInquiry, getInventory, getMe, imageUrl, listAllProducts, useSessionUsername } from '../../api';
 import { MAX_UNITS_PER_PRODUCT, useCart } from '../../cart-context';
 import { useThemeColors } from '../../theme-context';
 import Dialog, { MODAL_ANIMATION } from '../../Dialog';
@@ -16,15 +16,32 @@ const FULFILLMENT_METHODS = [
 ];
 
 const COMPANY_DEMO = process.env.EXPO_PUBLIC_SYLVER_POLICY_DEMO === 'true';
-const PAYMENT_METHODS = COMPANY_DEMO ? [
+// The demo company policy has its own fixed list. A DEPLOYED store builds it
+// from what it publishes (GCash number, bank account) plus whether its QR Ph
+// gateway works, so the checkout never offers a channel the server would
+// refuse — see buildProductionPaymentMethods below.
+const DEMO_PAYMENT_METHODS = [
   { id: 'cash', label: 'Cash at pickup', hint: 'Pay when you collect' },
   { id: 'gcash', label: 'GCash', hint: 'Staff verifies receipt' },
   { id: 'bank_transfer', label: 'Bank transfer', hint: 'Staff verifies proof' },
   { id: 'card', label: 'Card (demo only)', hint: 'Simulated · no charge' },
-] : [
-  { id: 'cod', label: 'COD', hint: 'Cash on delivery' },
-  { id: 'qrph', label: 'QR Ph', hint: 'Pay by GCash or a supported wallet/bank' },
 ];
+
+function buildProductionPaymentMethods(details) {
+  const methods = [];
+  if (details && details.gcash && details.gcash.configured) {
+    methods.push({ id: 'gcash', label: 'GCash', hint: 'Send the reference after you pay' });
+  }
+  if (details && details.bank && details.bank.configured) {
+    methods.push({ id: 'bank_transfer', label: 'Bank transfer', hint: 'Send the reference after you pay' });
+  }
+  // Cash at pickup is always possible: it needs no store account details.
+  methods.push({ id: 'cod', label: 'COD', hint: 'Cash on delivery' });
+  if (details && details.gateway && details.gateway.qrph_available) {
+    methods.push({ id: 'qrph', label: 'QR Ph', hint: 'Pay by GCash or a supported wallet/bank' });
+  }
+  return methods;
+}
 
 export default function OrderInquiryScreen({ route, navigation }) {
   const { colors } = useThemeColors();
@@ -68,6 +85,19 @@ export default function OrderInquiryScreen({ route, navigation }) {
   const [stockLoaded, setStockLoaded] = useState(false);
   const [touched, setTouched] = useState({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  // What the store publishes for manual payments (GCash number, bank account)
+  // and whether its QR Ph gateway works. Null until it loads — the list then
+  // falls back to cash only, which the server always accepts.
+  const [storePaymentDetails, setStorePaymentDetails] = useState(null);
+
+  useEffect(() => {
+    if (COMPANY_DEMO) return undefined;
+    let active = true;
+    getPaymentDetails({})
+      .then((data) => { if (active) setStorePaymentDetails(data || null); })
+      .catch(() => { if (active) setStorePaymentDetails(null); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!COMPANY_DEMO || !isLoggedIn) {
@@ -82,11 +112,15 @@ export default function OrderInquiryScreen({ route, navigation }) {
     return () => { active = false; };
   }, [isLoggedIn, sessionUser]);
 
+  const basePaymentMethods = useMemo(() => (
+    COMPANY_DEMO ? DEMO_PAYMENT_METHODS : buildProductionPaymentMethods(storePaymentDetails)
+  ), [storePaymentDetails]);
+
   const paymentMethods = useMemo(() => (
     creditEligible
-      ? [...PAYMENT_METHODS, { id: 'credit', label: 'Existing credit terms', hint: 'Staff approval required' }]
-      : PAYMENT_METHODS
-  ), [creditEligible]);
+      ? [...basePaymentMethods, { id: 'credit', label: 'Existing credit terms', hint: 'Staff approval required' }]
+      : basePaymentMethods
+  ), [basePaymentMethods, creditEligible]);
 
   const fieldErrors = useMemo(() => {
     const errors = {};
@@ -289,10 +323,14 @@ export default function OrderInquiryScreen({ route, navigation }) {
       setNotes('');
       setDeliveryAddress('');
 
-      // Production QR Ph returns a hosted PayMongo checkout link. Lead the
-      // customer there; the server webhook updates the order after payment.
+      // The payment step is where the customer actually pays. QR Ph returns a
+      // hosted PayMongo checkout link; GCash and bank transfer show the store's
+      // own account details and take the reference number, which staff verify.
+      // Every one of them must open, or the customer is left with an order and
+      // nowhere to pay it.
       const payment = created && created.payment;
-      const useImmediatePaymentStep = payment && !COMPANY_DEMO && payment.payment_method === 'qrph';
+      const useImmediatePaymentStep = payment && !COMPANY_DEMO
+        && ['qrph', 'gcash', 'bank_transfer'].includes(payment.payment_method);
       if (useImmediatePaymentStep) {
         navigation.navigate('Payment', {
           inquiryId: created.id,

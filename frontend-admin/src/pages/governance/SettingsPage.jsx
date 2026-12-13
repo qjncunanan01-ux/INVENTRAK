@@ -67,6 +67,15 @@ export default function SettingsPage({ user, onLogout }) {
         abc_a_threshold_percent: Number(form.abc_a_threshold_percent),
         abc_b_threshold_percent: Number(form.abc_b_threshold_percent),
         lot_allocation_policy: form.lot_allocation_policy,
+        // Manual payment details. The customer app reads these through the
+        // public /api/payment-details endpoint and prints them at the payment
+        // step, so an empty value here means "contact the store".
+        payment_gcash_number: form.payment_gcash_number || '',
+        payment_gcash_name: form.payment_gcash_name || '',
+        payment_bank_name: form.payment_bank_name || '',
+        payment_bank_account_name: form.payment_bank_account_name || '',
+        payment_bank_account_number: form.payment_bank_account_number || '',
+        payment_notes: form.payment_notes || '',
       });
       setForm({ ...result.settings, _dirty: false });
       setToast('Settings saved — changes take effect immediately.');
@@ -172,6 +181,64 @@ export default function SettingsPage({ user, onLogout }) {
                 </MenuItem>
               ))}
             </TextField>
+
+            <Typography variant="subtitle1" sx={{ mb: -2 }}>Where customers send payment</Typography>
+            <Alert severity="info">
+            No payment gateway is used. Customers transfer to these accounts, submit the
+            reference number in the app, and staff verify the payment under Payments.
+            Leave a field empty to hide it: the app then tells the customer to contact
+            the store instead of showing a blank account.
+            </Alert>
+            <TextField
+              label="GCash number"
+              value={form.payment_gcash_number || ''}
+              onChange={(e) => change('payment_gcash_number', e.target.value)}
+              disabled={!isManagement || saving}
+              inputProps={{ maxLength: 60 }}
+              helperText="For example 09171234567. Shown to the customer with the GCash account name."
+            />
+            <TextField
+              label="GCash account name"
+              value={form.payment_gcash_name || ''}
+              onChange={(e) => change('payment_gcash_name', e.target.value)}
+              disabled={!isManagement || saving}
+              inputProps={{ maxLength: 120 }}
+              helperText="The name registered on that GCash account, so the customer can check it before sending."
+            />
+            <TextField
+              label="Bank name"
+              value={form.payment_bank_name || ''}
+              onChange={(e) => change('payment_bank_name', e.target.value)}
+              disabled={!isManagement || saving}
+              inputProps={{ maxLength: 120 }}
+              helperText="For example BPI or BDO. Shown only when the bank name and account number are both filled in."
+            />
+            <TextField
+              label="Bank account name"
+              value={form.payment_bank_account_name || ''}
+              onChange={(e) => change('payment_bank_account_name', e.target.value)}
+              disabled={!isManagement || saving}
+              inputProps={{ maxLength: 120 }}
+              helperText="Account name on the store bank account."
+            />
+            <TextField
+              label="Bank account number"
+              value={form.payment_bank_account_number || ''}
+              onChange={(e) => change('payment_bank_account_number', e.target.value)}
+              disabled={!isManagement || saving}
+              inputProps={{ maxLength: 60 }}
+              helperText="Text, not a number: a leading zero is part of the account number."
+            />
+            <TextField
+              label="Payment notes (optional)"
+              value={form.payment_notes || ''}
+              onChange={(e) => change('payment_notes', e.target.value)}
+              disabled={!isManagement || saving}
+              inputProps={{ maxLength: 500 }}
+              multiline
+              minRows={2}
+              helperText="Printed under the account details, for example the branch or the cut-off time for same-day confirmation."
+            />
 
             <Typography variant="subtitle1" sx={{ mb: -2 }}>Inventory planning assumptions</Typography>
             <TextField

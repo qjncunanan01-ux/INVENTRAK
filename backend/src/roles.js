@@ -5,8 +5,11 @@
 //   customer     end customer / café owner (mobile: browse, inquire, track)
 //   staff        Inventory Staff — physical counts, QR scanning, requests only
 //   admin        Admin — day-to-day products, inventory, orders, sales, approvals
-//   super_admin  Super Admin — full oversight + system/account management
-//   owner        Business Owner — full business oversight + authorizes access decisions
+//   super_admin  Optional IT deputy — IDENTICAL power to owner. Both tiers list
+//                it, and no route names it alone, so this is a second
+//                management login (a way back in if the owner password is
+//                lost), not a different kind of account.
+//   owner        Business Owner — the management login the store actually uses
 //
 // Capability tiers say WHICH roles pass a gate. They live in this one module on
 // each backend (mirrored by frontend-admin/src/roles.js) so adding a role or
