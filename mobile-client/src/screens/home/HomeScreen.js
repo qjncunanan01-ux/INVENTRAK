@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -58,6 +58,32 @@ export default function HomeScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const fetchSeq = useRef(0);
+  const stockRetry = useRef(null);
+
+  // Stock is the number a customer orders against, and the API sleeps when it
+  // is idle. The catalog can come straight from the browser cache while the
+  // first /api/inventory call dies during that wake-up — the shared client
+  // retries only ~4.5s, and a cold boot takes longer. So one failed stock call
+  // must not leave every card on "Stock unavailable" until the next visit:
+  // ask again in the background (3s, 12s, 30s) and keep the map already on
+  // screen, so a settled page never goes backwards to "unknown".
+  const retryStock = useCallback((seq, attempt = 0) => {
+    if (stockRetry.current) clearTimeout(stockRetry.current);
+    stockRetry.current = setTimeout(async() => {
+      try {
+        const inventory = await getInventory();
+        if (seq !== fetchSeq.current) return;
+        const stock = stockMapFromInventory(inventory);
+        if (Object.keys(stock).length > 0) setStockMap(stock);
+      } catch {
+        if (attempt < 2) retryStock(seq, attempt + 1);
+      }
+    }, [3000, 12000, 30000][attempt]);
+  }, []);
+
+  useEffect(() => () => {
+    if (stockRetry.current) clearTimeout(stockRetry.current);
+  }, []);
 
   const fetchHome = useCallback(async() => {
     const seq = ++fetchSeq.current;
@@ -83,7 +109,10 @@ export default function HomeScreen({ route, navigation }) {
       const available = ordered.filter((item) => stock[Number(item.id)] === undefined || stock[Number(item.id)] > 0);
 
       setFeatured(available.slice(0, 8));
-      setStockMap(stock);
+      // A failed call (inventory === null) leaves the previous map alone and
+      // is chased up by retryStock instead of painting "unknown" everywhere.
+      if (inventory) setStockMap(stock);
+      else retryStock(seq);
       setRankedByAbc(ranked.length > 0);
     } catch {
       if (seq === fetchSeq.current) {
@@ -100,7 +129,7 @@ export default function HomeScreen({ route, navigation }) {
 
   useFocusEffect(useCallback(() => {
     fetchHome();
-  }, [fetchHome]));
+  }, [fetchHome, retryStock]));
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
