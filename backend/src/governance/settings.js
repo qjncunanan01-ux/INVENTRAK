@@ -62,6 +62,11 @@ const DEFAULTS = Object.freeze({
   payment_bank_name: '',
   payment_bank_account_name: '',
   payment_bank_account_number: '',
+  // Optional QR image for each channel, stored as an image data URL so the
+  // customer app can show it beside the account details without a file host
+  // or a public bucket. Empty = no QR published (the app shows the text only).
+  payment_gcash_qr: '',
+  payment_bank_qr: '',
   payment_notes: '',
 });
 
@@ -76,6 +81,20 @@ const STRING_SETTINGS = Object.freeze({
   payment_bank_account_number: 60,
   payment_notes: 500,
 });
+
+// QR images are uploaded from the admin console, resized there, and kept as a
+// data URL. Only raster formats a customer camera can scan are accepted, and
+// the cap keeps one settings row small enough to read on every load.
+const QR_IMAGE_MAX_CHARS = 400000;
+const QR_DATA_URL = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const QR_IMAGE_KEYS = Object.freeze(['payment_gcash_qr', 'payment_bank_qr']);
+
+function normalizeQrImage(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (trimmed.length > QR_IMAGE_MAX_CHARS) return '';
+  return QR_DATA_URL.test(trimmed) ? trimmed : '';
+}
 
 const LIMITS = Object.freeze({
   fsn_window_days: { min: 7, max: 730 },
@@ -120,6 +139,10 @@ function readAll() {
     }
     if (STRING_SETTINGS[key]) {
       merged[key] = normalizeString(stored[key], STRING_SETTINGS[key]);
+      continue;
+    }
+    if (QR_IMAGE_KEYS.includes(key)) {
+      merged[key] = normalizeQrImage(stored[key]);
       continue;
     }
     merged[key] = clamp(key, stored[key]);
@@ -245,6 +268,30 @@ function validateSettingsPatch(patch) {
     next[key] = value;
   }
 
+  for (const key of QR_IMAGE_KEYS) {
+    if (patch[key] === undefined) continue;
+    if (typeof patch[key] !== 'string') {
+      errors.push(`${key} must be a string`);
+      continue;
+    }
+    const value = patch[key].trim();
+    if (value === '') {
+      next[key] = '';
+      continue;
+    }
+    if (value.length > QR_IMAGE_MAX_CHARS) {
+      errors.push(`${key} must be at most ${QR_IMAGE_MAX_CHARS} characters`);
+      continue;
+    }
+    // A data URL is what the app renders directly. Anything else (a file path,
+    // an http link, an SVG) is refused here rather than shipped to customers.
+    if (!QR_DATA_URL.test(value)) {
+      errors.push(`${key} must be a PNG, JPEG or WebP image uploaded from the settings page`);
+      continue;
+    }
+    next[key] = value;
+  }
+
   if (patch.lot_allocation_policy !== undefined) {
     const policy = String(patch.lot_allocation_policy).toUpperCase();
     if (!LOT_ALLOCATION_POLICIES.includes(policy)) errors.push('lot_allocation_policy must be FEFO or FIFO');
@@ -312,11 +359,13 @@ function getPaymentDetails() {
   const gcash = {
     number: value.payment_gcash_number || '',
     account_name: value.payment_gcash_name || '',
+    qr_image: value.payment_gcash_qr || '',
   };
   const bank = {
     bank_name: value.payment_bank_name || '',
     account_name: value.payment_bank_account_name || '',
     account_number: value.payment_bank_account_number || '',
+    qr_image: value.payment_bank_qr || '',
   };
   gcash.configured = Boolean(gcash.number && gcash.account_name);
   bank.configured = Boolean(bank.bank_name && bank.account_number);

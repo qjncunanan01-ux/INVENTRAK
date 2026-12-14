@@ -23,6 +23,97 @@ import AdminLayout from '../layout/AdminLayout';
 const FSN_WINDOWS = [7, 30, 90, 180, 365];
 const FSN_LABELS = { 7: '7 (Days preset)', 30: '30 (Weeks preset)', 90: '90 (Months preset)', 180: '180 (Quarterly preset)', 365: '365 (Annually preset)' };
 
+// Same ceiling the server enforces (backend/src/governance/settings.js).
+const QR_MAX_CHARS = 400000;
+
+// Turn a picked image file into a data URL the API accepts and the customer
+// app can render. The QR is resized to at most 480px first: a phone screenshot
+// is several megabytes, and the settings row travels to every checkout.
+async function qrDataUrl(file) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Choose a PNG, JPEG or WebP image.');
+  // An object URL decodes the picked file without reading it all into memory
+  // as base64 first; the canvas below produces the data URL that is saved.
+  const url = URL.createObjectURL(file);
+  let source;
+  try {
+    source = await new Promise((resolve, reject) => {
+      const image = new window.Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Could not read that image.'));
+      image.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const scale = Math.min(1, 480 / Math.max(source.width, source.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  const context = canvas.getContext('2d');
+  // White behind the code: a transparent screenshot becomes opaque, and a
+  // scanner needs the quiet zone around the modules.
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  let encoded = canvas.toDataURL('image/png');
+  if (encoded.length > QR_MAX_CHARS) encoded = canvas.toDataURL('image/jpeg', 0.85);
+  if (encoded.length > QR_MAX_CHARS) {
+    throw new Error('That image is too large even after resizing. Crop the QR code and try again.');
+  }
+  return encoded;
+}
+
+// Optional QR image for one payment channel: pick, preview, remove. Empty is a
+// valid value, so a store without a QR keeps showing the account text only.
+function QrImageField({ label, helperText, value, disabled, onChange }) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pick = async(event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setError('');
+    try {
+      onChange(await qrDataUrl(file));
+    } catch (err) {
+      setError(err.message || 'Could not read that image.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Box>
+      <Stack direction="row" spacing={2} alignItems="center" sx={{ flexWrap: 'wrap' }}>
+        {value ? (
+          <Box
+            component="img"
+            src={value}
+            alt={`${label} preview`}
+            sx={{ backgroundColor: '#fff', border: '1px solid', borderColor: 'divider', borderRadius: 1, height: 120, objectFit: 'contain', p: 1, width: 120 }}
+          />
+        ) : null}
+        <Button variant="outlined" component="label" disabled={disabled || busy}>
+          {busy ? 'Reading image…' : value ? 'Replace QR image' : 'Choose QR image'}
+          <input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={pick} />
+        </Button>
+        {value ? (
+          <Button
+            color="inherit"
+            disabled={disabled || busy}
+            onClick={() => { setError(''); onChange(''); }}
+          >
+            Remove image
+          </Button>
+        ) : null}
+      </Stack>
+      <Typography variant="caption" color={error ? 'error' : 'text.secondary'} sx={{ display: 'block', mt: 1 }}>
+        {error || helperText}
+      </Typography>
+    </Box>
+  );
+}
+
 export default function SettingsPage({ user, onLogout }) {
   const isManagement = ['super_admin', 'owner'].includes(user?.role);
   const [form, setForm] = useState(null);
@@ -75,6 +166,9 @@ export default function SettingsPage({ user, onLogout }) {
         payment_bank_name: form.payment_bank_name || '',
         payment_bank_account_name: form.payment_bank_account_name || '',
         payment_bank_account_number: form.payment_bank_account_number || '',
+        // Optional QR screenshots, already resized to a data URL by the picker.
+        payment_gcash_qr: form.payment_gcash_qr || '',
+        payment_bank_qr: form.payment_bank_qr || '',
         payment_notes: form.payment_notes || '',
       });
       setForm({ ...result.settings, _dirty: false });
@@ -205,6 +299,13 @@ export default function SettingsPage({ user, onLogout }) {
               inputProps={{ maxLength: 120 }}
               helperText="The name registered on that GCash account, so the customer can check it before sending."
             />
+            <QrImageField
+              label="GCash QR"
+              value={form.payment_gcash_qr || ''}
+              onChange={(value) => change('payment_gcash_qr', value)}
+              disabled={!isManagement || saving}
+              helperText="Optional. The GCash QR screenshot customers can scan at the payment step. Leave it empty to show only the number and name."
+            />
             <TextField
               label="Bank name"
               value={form.payment_bank_name || ''}
@@ -228,6 +329,13 @@ export default function SettingsPage({ user, onLogout }) {
               disabled={!isManagement || saving}
               inputProps={{ maxLength: 60 }}
               helperText="Text, not a number: a leading zero is part of the account number."
+            />
+            <QrImageField
+              label="Bank QR"
+              value={form.payment_bank_qr || ''}
+              onChange={(value) => change('payment_bank_qr', value)}
+              disabled={!isManagement || saving}
+              helperText="Optional. The bank's QR code image customers can scan at the payment step. Leave it empty to show only the bank details."
             />
             <TextField
               label="Payment notes (optional)"

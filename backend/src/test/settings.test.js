@@ -230,6 +230,51 @@ test('settings: payment details are saved for the owner and published to custome
   }
 });
 
+test('settings: optional payment QR images are published per channel and validated', async() => {
+  for (const side of [sqlite, npmfree]) {
+    // A 1x1 PNG is enough: the store only checks the shape and the channel it
+    // lands on, not the picture.
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const put = await call(side.url, '/api/settings', {
+      method: 'PUT',
+      token: side.token.owner,
+      body: {
+        payment_gcash_number: '09171234567',
+        payment_gcash_name: 'Sylver Restaurant and Coffee Supplies',
+        payment_gcash_qr: png,
+      },
+    });
+    assert.strictEqual(put.status, 200, `${side}: owner saves a GCash QR`);
+    assert.strictEqual(put.json.settings.payment_gcash_qr, png);
+
+    const published = await call(side.url, '/api/payment-details');
+    assert.strictEqual(published.json.gcash.qr_image, png, `${side}: the QR is published with the channel`);
+    assert.strictEqual(published.json.bank.qr_image, '', `${side}: the bank channel has no QR`);
+
+    // A link or a local path is refused: the app renders a data URL, and only
+    // an uploaded image can be shown beside the account details.
+    const bad = await call(side.url, '/api/settings', {
+      method: 'PUT',
+      token: side.token.owner,
+      body: { payment_bank_qr: 'https://example.test/bank-qr.png' },
+    });
+    assert.strictEqual(bad.status, 400, `${side}: a QR link is refused`);
+
+    // Clearing the image removes it without touching the account details.
+    const cleared = await call(side.url, '/api/settings', {
+      method: 'PUT',
+      token: side.token.owner,
+      body: { payment_gcash_qr: '' },
+    });
+    assert.strictEqual(cleared.status, 200);
+    const after = await call(side.url, '/api/payment-details');
+    assert.strictEqual(after.json.gcash.qr_image, '', `${side}: a cleared QR is not published`);
+    assert.strictEqual(after.json.gcash.number, '09171234567', 'the details stay published');
+
+    resetSettingsFile();
+  }
+});
+
 test('settings: demo_accounts_disabled LIVE-blocks demo logins (generic error)', async() => {
   for (const side of [sqlite, npmfree]) {
     const put = await call(side.url, '/api/settings', {

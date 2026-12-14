@@ -222,6 +222,12 @@ export default function PaymentScreen({ route, navigation }) {
               <>
                 <Text style={styles.payToLine}>GCash number: {storeDetails.gcash.number}</Text>
                 <Text style={styles.payToLine}>Account name: {storeDetails.gcash.account_name}</Text>
+                <StoreQr
+                  image={storeDetails.gcash.qr_image}
+                  label="Store GCash QR code"
+                  caption="Scan this code in your GCash app, or send to the number above."
+                  styles={styles}
+                />
               </>
             ) : (
               <Text style={styles.payToBody}>
@@ -234,6 +240,12 @@ export default function PaymentScreen({ route, navigation }) {
                 <Text style={styles.payToLine}>Bank: {storeDetails.bank.bank_name}</Text>
                 <Text style={styles.payToLine}>Account name: {storeDetails.bank.account_name}</Text>
                 <Text style={styles.payToLine}>Account number: {storeDetails.bank.account_number}</Text>
+                <StoreQr
+                  image={storeDetails.bank.qr_image}
+                  label="Store bank QR code"
+                  caption="Scan this code in your bank app, or send to the account above."
+                  styles={styles}
+                />
               </>
             ) : (
               <Text style={styles.payToBody}>
@@ -353,6 +365,19 @@ export default function PaymentScreen({ route, navigation }) {
   );
 }
 
+// The store's own QR code, when the owner published one, plus the line that
+// tells the customer what to do with it. Nothing is shown when it is empty, so
+// a store without a QR keeps the plain account details.
+function StoreQr({ image, label, caption, styles }) {
+  if (!image) return null;
+  return (
+    <>
+      <Image source={{ uri: image }} style={styles.storeQr} resizeMode="contain" accessibilityLabel={label} />
+      <Text style={styles.payToBody}>{caption}</Text>
+    </>
+  );
+}
+
 const createStyles = (colors) => StyleSheet.create({
   bigGlyph: { color: colors.success, fontSize: 44, fontWeight: '700', marginBottom: 10 },
   btn: { alignItems: 'center', borderRadius: 12, marginBottom: 10, paddingVertical: 14 },
@@ -382,6 +407,7 @@ const createStyles = (colors) => StyleSheet.create({
   payToTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', marginBottom: 8, textAlign: 'center' },
   payToLine: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', lineHeight: 22, textAlign: 'center' },
   payToBody: { color: colors.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 8, textAlign: 'center' },
+  storeQr: { alignSelf: 'center', backgroundColor: '#fff', borderRadius: 8, height: 200, marginTop: 12, width: 200 },
   qrCard: {
     alignSelf: 'center',
     backgroundColor: '#fff',

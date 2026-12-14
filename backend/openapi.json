@@ -7306,6 +7306,16 @@
             "maxLength": 60,
             "description": "Store bank account number (text, so leading zeros survive)."
           },
+          "payment_gcash_qr": {
+            "type": "string",
+            "maxLength": 400000,
+            "description": "Optional GCash QR image as a PNG/JPEG/WebP data URL, shown beside the GCash details at checkout. Empty = no QR published."
+          },
+          "payment_bank_qr": {
+            "type": "string",
+            "maxLength": 400000,
+            "description": "Optional bank QR image as a PNG/JPEG/WebP data URL, shown beside the bank details at checkout. Empty = no QR published."
+          },
           "payment_notes": {
             "type": "string",
             "maxLength": 500,
@@ -7401,6 +7411,16 @@
             "type": "string",
             "maxLength": 60,
             "description": "Store bank account number (text, so leading zeros survive)."
+          },
+          "payment_gcash_qr": {
+            "type": "string",
+            "maxLength": 400000,
+            "description": "Optional GCash QR image as a PNG/JPEG/WebP data URL, shown beside the GCash details at checkout. Empty = no QR published."
+          },
+          "payment_bank_qr": {
+            "type": "string",
+            "maxLength": 400000,
+            "description": "Optional bank QR image as a PNG/JPEG/WebP data URL, shown beside the bank details at checkout. Empty = no QR published."
           },
           "payment_notes": {
             "type": "string",
@@ -10864,6 +10884,10 @@
               "account_name": {
                 "type": "string"
               },
+              "qr_image": {
+                "type": "string",
+                "description": "The store GCash QR code as an image data URL, or '' when the owner has not published one. Render it next to the account details."
+              },
               "configured": {
                 "type": "boolean"
               }
@@ -10880,6 +10904,10 @@
               },
               "account_number": {
                 "type": "string"
+              },
+              "qr_image": {
+                "type": "string",
+                "description": "The store bank QR code as an image data URL, or '' when the owner has not published one. Render it next to the account details."
               },
               "configured": {
                 "type": "boolean"
