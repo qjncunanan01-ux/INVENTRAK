@@ -2938,7 +2938,7 @@
             "description": "The order was recorded but PayMongo could not create its hosted checkout. The response includes order_id so the customer does not resubmit."
           },
           "503": {
-            "description": "PayMongo QR Ph secrets or checkout redirect settings are not configured."
+            "description": "QR Ph cannot take a payment here: the PayMongo secrets or checkout redirect settings are missing, or the store holds only a test key."
           }
         }
       }
@@ -10919,7 +10919,7 @@
           },
           "gateway": {
             "type": "object",
-            "description": "Payment channels that are not manual. qrph_available is false on a store that never connected PayMongo, so the checkout must not offer QR Ph there.",
+            "description": "Payment channels that are not manual. qrph_available is false on a store that never connected PayMongo, or that holds only a test key, so the checkout must not offer QR Ph there.",
             "properties": {
               "qrph_available": {
                 "type": "boolean"

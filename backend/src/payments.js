@@ -27,6 +27,19 @@ function payMongoConfigError(env = process.env) {
   return null;
 }
 
+// Why QR Ph cannot be offered on this deployment, or null when it can. A test
+// key (sk_test_) opens PayMongo's test checkout: it looks like a payment page
+// but moves no money, so it counts as not live. The checkout hides QR Ph when
+// this reports a reason, and the order route refuses it with the same words.
+function qrphUnavailableReason(env = process.env) {
+  const configError = payMongoConfigError(env);
+  if (configError) return configError;
+  if (!/^sk_live_/.test(String(env.PAYMONGO_SECRET_KEY))) {
+    return 'QR Ph checkout is not live yet; pay by GCash or bank transfer';
+  }
+  return null;
+}
+
 function makeReference(id) {
   return `INVENTRAK-ORDER-${String(id)}`;
 }
@@ -278,6 +291,7 @@ module.exports = {
   createPayMongoSession,
   makeReference,
   payMongoConfigError,
+  qrphUnavailableReason,
   applyVerifiedQrPhPayment,
   validatePayMongoWebhook,
 };

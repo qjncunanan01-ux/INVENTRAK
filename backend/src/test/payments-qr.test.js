@@ -6,6 +6,7 @@ const {
   buildPaymentStep,
   createPayMongoSession,
   payMongoConfigError,
+  qrphUnavailableReason,
   validatePayMongoWebhook,
   applyVerifiedQrPhPayment,
 } = require('../payments');
@@ -73,6 +74,20 @@ test('PayMongo configuration requires separate API, webhook, and redirect settin
     PAYMONGO_SUCCESS_URL: 'https://example.test/success',
     PAYMONGO_CANCEL_URL: 'https://example.test/cancel',
   }), null);
+});
+
+test('QR Ph is offered only when PayMongo holds a live key', () => {
+  const config = {
+    PAYMONGO_WEBHOOK_SECRET: 'whsec_example',
+    PAYMONGO_SUCCESS_URL: 'https://example.test/success',
+    PAYMONGO_CANCEL_URL: 'https://example.test/cancel',
+  };
+  assert.equal(qrphUnavailableReason({ ...config, PAYMONGO_SECRET_KEY: 'sk_live_example' }), null);
+  // A test key opens a test checkout: the buyer pays nothing, so the checkout
+  // must not offer QR Ph and the order route must refuse it.
+  assert.match(qrphUnavailableReason({ ...config, PAYMONGO_SECRET_KEY: 'sk_test_example' }), /not live yet/);
+  // No gateway at all is also unavailable.
+  assert.match(qrphUnavailableReason({}), /not configured/);
 });
 
 test('PayMongo QR Ph checkout creates a PHP v2 hosted session with Basic auth', async(t) => {

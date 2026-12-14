@@ -5,7 +5,7 @@ const { status: backupStatus } = require('../../governance/backup-remote');
 const { targetMarginPercent } = require('../../insights/costing');
 const appVersions = require('../../app-versions');
 const { getPaymentDetails } = require('../../governance/settings');
-const { payMongoConfigError } = require('../../payments');
+const { qrphUnavailableReason } = require('../../payments');
 
 // GET /api/meta — public build/driver identity (no auth: nothing sensitive).
 //
@@ -51,11 +51,12 @@ router.get('/payment-details', (req, res) => {
   res.json({
     ok: true,
     ...getPaymentDetails(),
-    // Is the QR Ph gateway usable on THIS deployment? A store that never
-    // connects PayMongo answers false, and the checkout then stops offering
-    // QR Ph instead of failing after the customer picks it. The manual
-    // channels need no such flag: their `configured` bit says it all.
-    gateway: { qrph_available: !payMongoConfigError() },
+    // Is the QR Ph gateway taking real money on THIS deployment? A store that
+    // never connected PayMongo, or that only holds a test key, answers false,
+    // and the checkout then stops offering QR Ph instead of sending the buyer
+    // to a test page. The manual channels need no such flag: their `configured`
+    // bit says it all.
+    gateway: { qrph_available: !qrphUnavailableReason() },
   });
 });
 

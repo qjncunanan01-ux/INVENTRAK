@@ -23,7 +23,7 @@ const { DEMO_SEED, SEED_EPOCH, mulberry32, DEMO_LOCATIONS, DEMO_CUSTOMERS } = re
 const { createLoginLockout } = require('./auth/login-lockout');
 const { classifyFsnCatalog, parseFsnWindow } = require('./insights/fsn');
 const { criticalLevelMap, criticalLevelFromMap, stockStatus } = require('./inventory/critical-level');
-const { buildPaymentStep, payMongoConfigError, validatePayMongoWebhook, applyVerifiedQrPhPayment } = require('./payments');
+const { buildPaymentStep, qrphUnavailableReason, validatePayMongoWebhook, applyVerifiedQrPhPayment } = require('./payments');
 const { skuForProductId, isSkuShape, handleQrProductLookup, handleTagPageLookup, renderTagPageHtml } = require('./catalog-orders/qr-codes');
 const { normalizeLines, priceLinesFromCatalog } = require('./catalog-orders/product-lines');
 const { planOrderFulfillment, planAutomaticOrderFulfillment } = require('./catalog-orders/order-fulfillment');
@@ -1732,9 +1732,10 @@ const server = http.createServer((req, res) => {
     return sendJson(res, 200, {
       ok: true,
       ...settings.getPaymentDetails(),
-      // Same shape as the SQLite backend: false means QR Ph cannot work here,
-      // so the checkout must not offer it.
-      gateway: { qrph_available: !payMongoConfigError() },
+      // Same shape as the SQLite backend: false means QR Ph takes no real
+      // money here (no gateway, or a test key), so the checkout must not
+      // offer it.
+      gateway: { qrph_available: !qrphUnavailableReason() },
     });
   }
 
@@ -5556,8 +5557,10 @@ const server = http.createServer((req, res) => {
         return sendJson(res, 400, { error: 'Cash is available for pickup only. Courier orders must be paid and verified before collection.' });
       }
       if (!SYLVER_POLICY_DEMO && obj.payment_method === 'qrph') {
-        const configError = payMongoConfigError();
-        if (configError) return sendJson(res, 503, { error: configError });
+        // SQLite parity: the checkout hides QR Ph without a live key, and this
+        // guard stops an order a stale app still sends.
+        const reason = qrphUnavailableReason();
+        if (reason) return sendJson(res, 503, { error: reason });
       }
       if (SYLVER_POLICY_DEMO && obj.payment_method === 'credit' && fulfillment.method === 'courier') {
         return sendJson(res, 400, { error: 'Credit is available for pickup only; courier orders must be paid and verified before dispatch' });

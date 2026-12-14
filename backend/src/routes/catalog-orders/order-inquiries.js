@@ -8,7 +8,7 @@ const { sanitizeObject } = require('../../sanitize');
 const { normalizeLines, priceLinesFromCatalog } = require('../../catalog-orders/product-lines');
 const { computeCostingSnapshot, snapshotRow, toPublic } = require('../../insights/costing');
 const { resolveCustomer } = require('../../catalog-orders/customers');
-const { buildPaymentStep, payMongoConfigError } = require('../../payments');
+const { buildPaymentStep, qrphUnavailableReason } = require('../../payments');
 const { notifyInquiryStatus } = require('../../notify');
 const { enrichInquiryRows } = require('../../catalog-orders/inquiry-helpers');
 const { ADMIN_TIER } = require('../../roles');
@@ -753,8 +753,10 @@ router.post('/', validate({
     return res.status(400).json({ error: 'Cash is available for pickup only. Courier orders must be paid and verified before collection.' });
   }
   if (!SYLVER_POLICY_DEMO && payment_method === 'qrph') {
-    const configError = payMongoConfigError();
-    if (configError) return res.status(503).json({ error: configError });
+    // The checkout hides QR Ph without a live key; this guard stops an order
+    // that a stale app still sends, instead of opening a test checkout.
+    const reason = qrphUnavailableReason();
+    if (reason) return res.status(503).json({ error: reason });
   }
   if (SYLVER_POLICY_DEMO && payment_method === 'credit' && fulfillment.method === 'courier') {
     return res.status(400).json({ error: 'Credit is available for pickup only; courier orders must be paid before dispatch' });

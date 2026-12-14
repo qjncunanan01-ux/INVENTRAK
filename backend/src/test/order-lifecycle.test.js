@@ -140,6 +140,28 @@ test('production courier orders reject cash and require a paid online method', a
   }
 });
 
+test('production checkout refuses QR Ph while PayMongo holds a test key', async() => {
+  // A test key opens a test checkout that moves no money. The public flag tells
+  // the app to hide QR Ph; this proves the order route refuses it too.
+  Object.assign(process.env, {
+    PAYMONGO_SECRET_KEY: 'sk_test_example',
+    PAYMONGO_WEBHOOK_SECRET: 'whsec_example',
+    PAYMONGO_SUCCESS_URL: 'https://example.test/success',
+    PAYMONGO_CANCEL_URL: 'https://example.test/cancel',
+  });
+  try {
+    for (const [label, side] of SIDES) {
+      const response = await place(side, { payment_method: 'qrph' });
+      assert.strictEqual(response.status, 503, `${label}: a test gateway is not live`);
+      assert.match(response.json.error || '', /not live yet/i, `${label}: the buyer is told what to do`);
+    }
+  } finally {
+    for (const name of ['PAYMONGO_SECRET_KEY', 'PAYMONGO_WEBHOOK_SECRET', 'PAYMONGO_SUCCESS_URL', 'PAYMONGO_CANCEL_URL']) {
+      delete process.env[name];
+    }
+  }
+});
+
 test('rejection: a reason is mandatory and is stored with the actor', async() => {
   for (const [label, side] of SIDES) {
     const placed = await place(side);
