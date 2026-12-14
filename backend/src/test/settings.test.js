@@ -232,9 +232,9 @@ test('settings: payment details are saved for the owner and published to custome
 
 test('settings: optional payment QR images are published per channel and validated', async() => {
   for (const side of [sqlite, npmfree]) {
-    // A 1x1 PNG is enough: the store only checks the shape and the channel it
-    // lands on, not the picture.
-    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    // The size is the point: a real 480px QR screenshot is well past the
+    // 100 KB default request limit, and the store still has to take it.
+    const png = 'data:image/png;base64,' + 'A'.repeat(150000);
     const put = await call(side.url, '/api/settings', {
       method: 'PUT',
       token: side.token.owner,

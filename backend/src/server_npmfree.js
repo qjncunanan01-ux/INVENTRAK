@@ -1877,7 +1877,11 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'PUT' && url.split('?')[0] === '/api/settings') {
     return requireAuth(req, res, MANAGEMENT_TIER, (req, res) => {
-      return parseBody(req, (err, obj) => {
+      // Two optional QR data URLs, each allowed up to 400,000 characters by the
+      // validator, cannot fit the 100 KB default body limit. Without the wider
+      // limit here, saving a real QR image answered 413 and silently kept the
+      // old settings.
+      return parseBodyWithLimit(req, 1024 * 1024, (err, obj) => {
         if (err) return bodyError(res, err);
         const result = settings.updateSettings(obj);
         if (!result.ok) {

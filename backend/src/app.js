@@ -72,6 +72,10 @@ app.use('/api/admin/restore', bodyParser.json({ limit: BACKUP_MAX_BODY_BYTES }))
 // the larger cap on this single route; the normal 100 KB request cap remains.
 app.use('/api/order-inquiries/:id/payment', bodyParser.json({ limit: '1mb' }));
 app.use('/api/order-inquiries/:id/return-requests', bodyParser.json({ limit: '1mb' }));
+// System Settings carries the optional payment QR images, two data URLs of up
+// to 400,000 characters each. That is far past the 100 KB default, so every
+// save with a real QR answered 413 before this route got its own limit.
+app.use('/api/settings', bodyParser.json({ limit: '1mb' }));
 app.use(bodyParser.json());
 
 // Security headers
