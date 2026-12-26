@@ -18,11 +18,14 @@ test.describe('Admin Login Flow', () => {
     // Demo quick-fill buttons — one per role that may sign in HERE. Staff is
     // deliberately absent: the portal is desktop-only for the admin tier, the
     // backend refuses a staff login sent with the portal flag (403
-    // portal_mobile_only), and staff scan and count from the mobile app. Assert
-    // the grid has no staff entry rather than only that the portal ones exist.
+    // portal_mobile_only), and staff scan and count from the mobile app. Super
+    // Admin is absent too: it has exactly the same power as Owner, so the page
+    // offers one door per role and a Super Admin signs in with its own username.
+    // Assert the grid has no staff or super admin entry rather than only that
+    // the portal ones exist.
     await expect(page.getByRole('button', { name: /owner/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /super admin/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Fill Admin/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /super admin/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /staff/i })).toHaveCount(0);
 
     // …and the page points staff at the app they do sign in from.
@@ -33,14 +36,14 @@ test.describe('Admin Login Flow', () => {
     // Credentials hidden by default
     await expect(page.getByText('owner / owner123')).not.toBeVisible();
     await expect(page.getByText('admin / admin123')).not.toBeVisible();
-    await expect(page.getByText('superadmin / super123')).not.toBeVisible();
+    await expect(page.getByText('superadmin / super123')).toHaveCount(0);
 
     // Toggle reveals them
     await page.getByText('Show demo credentials').click();
     await expect(page.getByText('owner / owner123')).toBeVisible();
     await expect(page.getByText('admin / admin123')).toBeVisible();
-    await expect(page.getByText('superadmin / super123')).toBeVisible();
-    // Staff credentials are never shown on the portal, revealed or not.
+    // Super Admin and Staff credentials are never shown on the portal, revealed or not.
+    await expect(page.getByText('superadmin / super123')).toHaveCount(0);
     await expect(page.getByText('staff / staff123')).toHaveCount(0);
 
     // Toggle hides them again

@@ -43,7 +43,7 @@ const APPS = {
     ],
     cart: ['CartScreen'],
     orders: ['InquiryHistoryScreen', 'OrderInquiryScreen', 'PaymentScreen', 'NotificationsScreen'],
-    account: ['AccountScreen', 'DemoPolicyScreen'],
+    account: ['AccountScreen', 'AddressesScreen', 'DemoPolicyScreen'],
     auth: ['LoginScreen', 'SignupScreen', 'ForgotPasswordScreen', 'VerifyEmailScreen'],
   },
   'staff-client': {
