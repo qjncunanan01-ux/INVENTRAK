@@ -303,3 +303,11 @@ jobs:
       - name: Audit admin dependencies
         working-directory: ./frontend-admin
         run: npm audit --audit-level=high
+
+      - name: Audit mobile-client dependencies
+        working-directory: ./mobile-client
+        run: npm audit --audit-level=high
+
+      - name: Audit staff-client dependencies
+        working-directory: ./staff-client
+        run: npm audit --audit-level=high
