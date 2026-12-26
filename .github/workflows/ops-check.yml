@@ -1,15 +1,19 @@
 name: Nightly Ops Check
 
 # Two questions that no other workflow asks, once a day:
-#   1. Is the deployed API safe to leave running? (readiness, contract, demo
-#      logins closed) — `npm run smoke`
+#   1. Is the deployed API healthy and serving its contract? — `npm run smoke`
+#      The demo-login probes are skipped on the live host for now: the capstone
+#      deployment keeps its seeded logins open until a real (non-seeded) owner
+#      account is promoted, so the live switch is off on purpose (the same
+#      choice render.demo.yaml states explicitly). Remove `-- --skip-logins`
+#      from the smoke step once the demo logins are closed.
 #   2. Is the scheduled backup still pushing? — `npm run backup:freshness`
 #
 # Why not in ci.yml: both talk to the live Render service, so a failure means
 # "production is wrong", not "this commit is wrong", and ci.yml is what
 # branch protection would gate merges on. Why not in keep-alive.yml: that runs
-# every 10 minutes, and the smoke check deliberately attempts five demo logins,
-# which would bury the audit trail under 720 entries a day.
+# every 10 minutes, and the smoke check attempts five demo logins when the
+# login probes are on, which would bury the audit trail under 720 entries a day.
 #
 # A red run here is the alarm, and each job also posts the failure to
 # OPS_ALERT_WEBHOOK when that secret is set (Slack, Discord, or any endpoint that
@@ -47,8 +51,7 @@ jobs:
 
   smoke:
     name: Deployed API smoke test
-    # A test dispatch proves the webhook; it should not also fire five demo
-    # logins at production, which is what the live check does on purpose.
+    # A test dispatch proves the webhook; it should not touch the live API.
     if: ${{ !inputs.test_alert }}
     runs-on: ubuntu-latest
     steps:
@@ -59,8 +62,11 @@ jobs:
         with:
           node-version: '22'
 
+      # The live host keeps its seeded demo logins open until a real owner
+      # account exists (see the header), so the nightly run skips the login
+      # probes. Running `npm run smoke` by hand still checks all five.
       - name: Check the live deployment
-        run: cd backend && npm run smoke
+        run: cd backend && npm run smoke -- --skip-logins
 
       - name: Tell a person this check failed
         if: failure()

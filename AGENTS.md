@@ -105,9 +105,12 @@ three specs it runs). Screenshots land in `tmp/qa/`.
 - After a deploy, run `cd backend && npm run smoke` (or `node scripts/smoke-deploy.cjs
   <base-url>`). It checks health readiness, the contract, `/api/meta` and that all five
   demo logins are refused. Eight checks, one exit code, no credentials needed.
-- `.github/workflows/ops-check.yml` runs `npm run smoke` and `npm run backup:freshness`
-  nightly. A red run there means production is wrong, not the commit: the smoke job
-  attempts five demo logins, so keep it out of `ci.yml` (which gates merges) and out of
+- `.github/workflows/ops-check.yml` runs `npm run smoke -- --skip-logins` and
+  `npm run backup:freshness` nightly. A red run there means production is wrong, not the
+  commit. The nightly smoke job skips the demo-login probes while the live store keeps its
+  seeded logins open for the capstone (no real owner account yet); remove `-- --skip-logins`
+  from the workflow once demo logins are closed. Running `npm run smoke` by hand still
+  checks all five demo logins, so keep it out of `ci.yml` (which gates merges) and out of
   the 10-minute keep-alive (720 audit entries a day).
 - Changing a route's shape without redeploying the backend and the clients that consume
   it is the single most expensive mistake available in this repo.
