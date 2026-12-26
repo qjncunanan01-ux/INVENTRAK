@@ -9,6 +9,7 @@ import { useThemeColors } from '../../theme-context';
 import Dialog from '../../Dialog';
 import { productTitle } from '../../product-enrichment';
 import { showToast } from '../../toast';
+import QtyInput from '../../QtyInput';
 
 // The cart holds supplies and current catalog prices until the customer checks out.
 export default function CartScreen({ navigation }) {
@@ -116,6 +117,9 @@ export default function CartScreen({ navigation }) {
         <Text style={styles.headerCount}>{count} unit{count === 1 ? '' : 's'}</Text>
       </View>
 
+      <Text style={styles.qtyHint}>
+        Tap a quantity number to type it directly — for example 50 or 100 for bulk orders.
+      </Text>
       <FlatList
         data={items}
         keyExtractor={(item, index) => String(item.product?.id ?? item.product?.name ?? index)}
@@ -123,17 +127,42 @@ export default function CartScreen({ navigation }) {
         renderItem={({ item }) => {
           const product = catalogById[Number(item.product.id)] || item.product;
           const price = Number(product.price) || 0;
-          // What this customer may still buy of this product. Stock and the
-          // purchase limit are separate ceilings; the reachable one is lower.
+          // What this customer may still buy of this product, from the server.
+          // Stock and the purchase limit are separate ceilings; both apply.
           const limit = limitById[Number(item.product.id)];
           const limitLeft = limit ? Number(limit.remaining) : undefined;
-          const stockLeft = stockById[Number(item.product.id)];
-          const maxQty = Math.min(
-            Number.isFinite(limitLeft) ? limitLeft : Infinity,
-            stockLeft !== undefined ? stockLeft : Infinity,
-            MAX_UNITS_PER_PRODUCT,
-          );
           const overLimit = Number.isFinite(limitLeft) && item.qty > limitLeft;
+          // Shared by the + button and the typed quantity box: stock, the
+          // purchase limit and the 10,000-unit cap all apply to bulk entries.
+          // A larger value is cut to the ceiling with a toast, and the count
+          // that is now in the cart is returned (null when it stays as it was).
+          const changeQty = (next) => {
+            let qty = next;
+            if (limit && Number.isFinite(limitLeft) && qty > limitLeft) {
+              const periodLabel = limit.period === 'lifetime' ? 'lifetime limit' : `per-${limit.period} purchase limit`;
+              showToast(
+                `You have already ordered ${limit.used} unit(s) of ${product.name}. You can only purchase ${limitLeft} more unit(s) within the current ${periodLabel} (maximum ${limit.max}).`,
+              );
+              qty = Math.floor(limitLeft);
+            }
+            if (qty > MAX_UNITS_PER_PRODUCT) {
+              showToast(`Maximum ${MAX_UNITS_PER_PRODUCT.toLocaleString()} units per product.`);
+              qty = MAX_UNITS_PER_PRODUCT;
+            }
+            const available = stockById[Number(item.product.id)];
+            if (available === undefined) {
+              showToast('Stock is still loading. Refresh before adding more.');
+              return null;
+            }
+            if (qty > available) {
+              showToast(available <= 0 ? 'This item is out of stock.' : `Only ${available} unit(s) are available.`);
+              qty = Math.floor(available);
+            }
+            // Never write 0 here: setQty(0) removes the line from the cart.
+            if (qty < 1) return null;
+            if (qty !== item.qty) setQty(item.product.id, qty);
+            return qty;
+          };
           return (
             <View style={styles.row}>
               {product.image ? (
@@ -176,7 +205,12 @@ export default function CartScreen({ navigation }) {
                   >
                     <Text style={styles.stepText}>−</Text>
                   </TouchableOpacity>
-                  <Text style={styles.qty}>{item.qty}</Text>
+                  <QtyInput
+                    value={item.qty}
+                    onChange={changeQty}
+                    label={`Quantity for ${product.name}`}
+                    style={styles.qtyInput}
+                  />
                   <TouchableOpacity
                     style={[
                       styles.stepBtn,
@@ -194,19 +228,7 @@ export default function CartScreen({ navigation }) {
                           ? `Only ${stockById[Number(item.product.id)]} unit(s) are available`
                           : undefined
                     }
-                    onPress={() => {
-                      if (limit && item.qty >= limitLeft) {
-                        const periodLabel = limit.period === 'lifetime' ? 'lifetime limit' : `per-${limit.period} purchase limit`;
-                        return showToast(
-                          `You have already ordered ${limit.used} unit(s) of ${product.name}. You can only purchase ${limitLeft} more unit(s) within the current ${periodLabel} (maximum ${limit.max}).`,
-                        );
-                      }
-                      if (item.qty >= MAX_UNITS_PER_PRODUCT) return showToast(`Maximum ${MAX_UNITS_PER_PRODUCT.toLocaleString()} units per product.`);
-                      const available = stockById[Number(item.product.id)];
-                      if (available === undefined) return showToast('Stock is still loading. Refresh before adding more.');
-                      if (item.qty >= available) return showToast(`Only ${available} unit(s) are available.`);
-                      setQty(item.product.id, item.qty + 1);
-                    }}
+                    onPress={() => changeQty(item.qty + 1)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     accessibilityLabel="Increase quantity"
                     accessibilityRole="button"
@@ -317,7 +339,8 @@ const createStyles = (colors) => StyleSheet.create({
   stepBtn: { alignItems: 'center', height: 48, justifyContent: 'center', width: 44 },
   stepBtnDisabled: { opacity: 0.35 },
   stepText: { color: colors.brandPrimary, fontSize: 16, fontWeight: '700' },
-  qty: { color: colors.textPrimary, fontSize: 14, fontWeight: '700', minWidth: 28, textAlign: 'center' },
+  qtyHint: { color: colors.textSecondary, fontSize: 12, marginBottom: 4, marginHorizontal: 16, marginTop: 12 },
+  qtyInput: { paddingVertical: 0 },
   lineTotal: { color: colors.brandPrimary, fontSize: 14, fontWeight: '800', marginTop: 6 },
   remove: { color: colors.error, fontSize: 12, marginTop: 4 },
   footer: {

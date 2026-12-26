@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Button, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { apiGet, getPaymentDetails, createOrderInquiry, getInventory, getMe, imageUrl, listAddresses, listAllProducts, useSessionUsername } from '../../api';
+import { apiGet, getPaymentDetails, createOrderInquiry, getInventory, getMe, imageUrl, listAddresses, listAllProducts, listPurchaseLimits, useSessionUsername } from '../../api';
 import { MAX_UNITS_PER_PRODUCT, useCart } from '../../cart-context';
 import { useThemeColors } from '../../theme-context';
 import Dialog, { MODAL_ANIMATION } from '../../Dialog';
 import { ORDER_TERMS, ORDER_TERMS_VERSION } from '../../order-terms';
 import { showToast } from '../../toast';
 import { productTitle } from '../../product-enrichment';
+import QtyInput from '../../QtyInput';
 
 // How the order is received. Courier means the customer books Lalamove directly
 // after the store marks the goods ready; the app does not create a courier job.
@@ -83,6 +84,9 @@ export default function OrderInquiryScreen({ route, navigation }) {
   const [catalog, setCatalog] = useState([]);
   const [stockById, setStockById] = useState({});
   const [stockLoaded, setStockLoaded] = useState(false);
+  // Per-product purchase limit for this customer, from the server. Absent
+  // means the product has no limit, which is the normal case.
+  const [limitById, setLimitById] = useState({});
   const [touched, setTouched] = useState({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   // What the store publishes for manual payments (GCash number, bank account)
@@ -166,11 +170,19 @@ export default function OrderInquiryScreen({ route, navigation }) {
   // page (e.g. a recommendation bundle deep-link) still resolve.
   const fetchCatalog = useCallback(async() => {
     try {
-      const [data, inventoryResponse] = await Promise.all([
+      const [data, inventoryResponse, limitsResponse] = await Promise.all([
         listAllProducts(),
         getInventory().catch(() => null),
+        // Never let a limits failure hide the checkout: guests get 401 and an
+        // older backend answers 404. The server still enforces them on submit.
+        listPurchaseLimits().catch(() => null),
       ]);
       setCatalog(data.data || (Array.isArray(data) ? data : []));
+      const limits = {};
+      for (const row of (limitsResponse && limitsResponse.limits) || []) {
+        if (row && row.product_id != null) limits[Number(row.product_id)] = row;
+      }
+      setLimitById(limits);
       const inventory = inventoryResponse && inventoryResponse.data ? inventoryResponse.data : inventoryResponse;
       const stock = {};
       (inventory && inventory.items || []).forEach((row) => {
@@ -252,17 +264,20 @@ export default function OrderInquiryScreen({ route, navigation }) {
     () => items.map((i) => {
       const product = catalogById.get(Number(i.product.id)) || i.product;
       const price = Number(product.price) || 0;
+      const limit = limitById[Number(product.id)];
       return {
         id: product.id,
         name: productTitle(product),
         qty: i.qty,
         price,
         category: product.category || '',
+        limit,
+        limitLeft: limit ? Number(limit.remaining) : undefined,
         // Line total (what the customer is charged for this line).
         subtotal: Math.round(price * i.qty * 100) / 100,
       };
     }),
-    [items, catalogById],
+    [items, catalogById, limitById],
   );
 
   const checkoutSubtotal = selectedItems.reduce((sum, item) => sum + item.subtotal, 0);
@@ -271,6 +286,41 @@ export default function OrderInquiryScreen({ route, navigation }) {
   ), 0);
   const bulkDiscount = eligibleSubtotal >= 5000 ? Math.round(eligibleSubtotal * 0.03 * 100) / 100 : 0;
   const estimatedCost = Math.round((checkoutSubtotal - bulkDiscount) * 100) / 100;
+
+  // Shared by the + button and the typed quantity box in the item lines: the
+  // same purchase limit, 10,000-unit cap and stock ceiling as the cart. A
+  // larger value is cut to the ceiling with a toast, and the count that is now
+  // in the cart is returned (null when it stays as it was).
+  const changeQty = (productId, next) => {
+    let qty = next;
+    const limit = limitById[Number(productId)];
+    const limitLeft = limit ? Number(limit.remaining) : undefined;
+    if (limit && Number.isFinite(limitLeft) && qty > limitLeft) {
+      const periodLabel = limit.period === 'lifetime' ? 'lifetime limit' : `per-${limit.period} purchase limit`;
+      const product = catalogById.get(Number(productId));
+      showToast(
+        `You have already ordered ${limit.used} unit(s) of ${product?.name || 'this product'}. You can only purchase ${limitLeft} more unit(s) within the current ${periodLabel} (maximum ${limit.max}).`,
+      );
+      qty = Math.floor(limitLeft);
+    }
+    if (qty > MAX_UNITS_PER_PRODUCT) {
+      showToast(`Maximum ${MAX_UNITS_PER_PRODUCT.toLocaleString()} units per product.`);
+      qty = MAX_UNITS_PER_PRODUCT;
+    }
+    const available = stockById[Number(productId)];
+    if (available === undefined) {
+      showToast('Stock is still loading. Refresh before adding more.');
+      return null;
+    }
+    if (qty > available) {
+      showToast(available <= 0 ? 'This item is out of stock.' : `Only ${available} unit(s) are available.`);
+      qty = Math.floor(available);
+    }
+    // Never write 0 here: setQty(0) removes the line from the cart.
+    if (qty < 1) return null;
+    setQty(productId, qty);
+    return qty;
+  };
 
   const submit = async() => {
     setSubmitAttempted(true);
@@ -575,6 +625,11 @@ export default function OrderInquiryScreen({ route, navigation }) {
       ) : null}
 
       <Text style={styles.sectionTitle}>4 · Items ({itemCount})</Text>
+      {selectedItems.length > 0 ? (
+        <Text style={styles.qtyHint}>
+          Tap a quantity number to type it directly — for example 50 or 100 for bulk orders.
+        </Text>
+      ) : null}
       {selectedItems.length === 0 ? (
         <View style={styles.emptyCart}>
           <Text style={styles.emptyCartTitle}>Your cart is empty</Text>
@@ -611,6 +666,16 @@ export default function OrderInquiryScreen({ route, navigation }) {
                     ? `Only ${stockById[Number(item.id)]} available — reduce quantity`
                     : `${stockById[Number(item.id)]} available`}
               </Text>
+              {item.limit ? (
+                <Text style={[
+                  styles.cartAvailability,
+                  Number.isFinite(item.limitLeft) && item.qty > item.limitLeft && styles.stockWarning,
+                ]}>
+                  {Number.isFinite(item.limitLeft) && item.qty > item.limitLeft
+                    ? `Limit exceeded — only ${item.limitLeft} more unit(s) allowed (max ${item.limit.max} ${item.limit.scope === 'per_order' ? 'per order' : `per ${item.limit.period === 'lifetime' ? 'customer (lifetime)' : item.limit.period}`}).`
+                    : `Purchase limit: ${item.limitLeft} of ${item.limit.max} unit(s) left${item.limit.scope === 'per_order' ? ' for this order' : ` (${item.limit.used} already ordered)`}.`}
+                </Text>
+              ) : null}
               <View style={styles.stepper}>
                 <TouchableOpacity
                   style={styles.stepBtn}
@@ -619,7 +684,12 @@ export default function OrderInquiryScreen({ route, navigation }) {
                 >
                   <Text style={styles.stepText}>−</Text>
                 </TouchableOpacity>
-                <Text style={styles.qtyText}>{item.qty}</Text>
+                <QtyInput
+                  value={item.qty}
+                  onChange={(next) => changeQty(item.id, next)}
+                  label={`Quantity for ${item.name}`}
+                  style={styles.qtyInput}
+                />
                 <TouchableOpacity
                   style={styles.stepBtn}
                   accessibilityHint={item.qty >= MAX_UNITS_PER_PRODUCT
@@ -627,13 +697,7 @@ export default function OrderInquiryScreen({ route, navigation }) {
                     : stockById[Number(item.id)] !== undefined && item.qty >= stockById[Number(item.id)]
                       ? `Only ${stockById[Number(item.id)]} unit(s) are available`
                       : undefined}
-                  onPress={() => {
-                    if (item.qty >= MAX_UNITS_PER_PRODUCT) return showToast(`Maximum ${MAX_UNITS_PER_PRODUCT.toLocaleString()} units per product.`);
-                    const available = stockById[Number(item.id)];
-                    if (available === undefined) return showToast('Stock is still loading. Refresh before adding more.');
-                    if (item.qty >= available) return showToast(`Only ${available} unit(s) are available.`);
-                    setQty(item.id, item.qty + 1);
-                  }}
+                  onPress={() => changeQty(item.id, item.qty + 1)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <Text style={styles.stepText}>+</Text>
@@ -821,6 +885,7 @@ const createStyles = (colors) => StyleSheet.create({
   cartName: { color: colors.textPrimary, fontSize: 14, fontWeight: '600' },
   cartPrice: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
   cartAvailability: { color: colors.textSecondary, fontSize: 11, marginTop: 3 },
+  stockWarning: { color: colors.error, fontWeight: '700' },
   cartRight: { alignItems: 'flex-end' },
   cartRow: { alignItems: 'center', backgroundColor: colors.surface, borderRadius: 12, flexDirection: 'row', marginBottom: 10, padding: 12 },
   cartThumb: { backgroundColor: colors.background, borderRadius: 8, height: 52, marginRight: 12, width: 52 },
@@ -910,7 +975,8 @@ const createStyles = (colors) => StyleSheet.create({
   },
   fulfillmentNoteTitle: { color: colors.textPrimary, fontSize: 13, fontWeight: '700', marginBottom: 4 },
   fulfillmentNoteBody: { color: colors.textSecondary, fontSize: 12, lineHeight: 17 },
-  qtyText: { color: colors.textPrimary, fontSize: 14, fontWeight: '700', minWidth: 26, textAlign: 'center' },
+  qtyHint: { color: colors.textSecondary, fontSize: 12, marginBottom: 8, marginTop: -4 },
+  qtyInput: { paddingVertical: 0 },
   removeText: { color: colors.error, fontSize: 12, marginTop: 6 },
   sectionTitle: { color: colors.textSecondary, fontSize: 16, fontWeight: '600', marginVertical: 12 },
   stepBtn: { paddingHorizontal: 10, paddingVertical: 4 },
